@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Limits &amp; Alerts — MAASHE EvalX Admin</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../js/config.js"></script>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen antialiased">
+  <div class="flex min-h-screen">
+    <aside id="app-sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 -translate-x-full lg:translate-x-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-transform duration-200 shrink-0"></aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header id="app-topbar" class="sticky top-0 z-20 glass-nav bg-white/85 dark:bg-slate-950/85 border-b border-slate-200 dark:border-slate-800"></header>
+
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+        <!-- Live Quota & Cache Meters -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Browser Cache Size</span>
+              <i data-lucide="hard-drive" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+            </div>
+            <div id="meter-cache-text" class="font-display font-bold text-base text-slate-900 dark:text-white">0 KB</div>
+            <div class="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div id="meter-cache-bar" class="h-full rounded-full bg-emerald-500" style="width:0%"></div>
+            </div>
+            <p id="meter-cache-sub" class="text-xs text-slate-500 dark:text-slate-400"></p>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Free Plan Daily Reads</span>
+              <i data-lucide="database" class="w-4 h-4 text-sky-600 dark:text-sky-400"></i>
+            </div>
+            <div id="meter-reads-text" class="font-display font-bold text-base text-slate-900 dark:text-white">0 / 50,000</div>
+            <div class="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div id="meter-reads-bar" class="h-full rounded-full bg-emerald-500" style="width:0%"></div>
+            </div>
+            <p id="meter-reads-sub" class="text-xs text-slate-500 dark:text-slate-400"></p>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Free Plan Daily Writes</span>
+              <i data-lucide="upload-cloud" class="w-4 h-4 text-violet-600 dark:text-violet-400"></i>
+            </div>
+            <div id="meter-writes-text" class="font-display font-bold text-base text-slate-900 dark:text-white">0 / 20,000</div>
+            <div class="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div id="meter-writes-bar" class="h-full rounded-full bg-emerald-500" style="width:0%"></div>
+            </div>
+            <p id="meter-writes-sub" class="text-xs text-slate-500 dark:text-slate-400"></p>
+          </div>
+        </section>
+
+        <!-- Active Alerts & Solutions -->
+        <section class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="font-display font-bold text-lg text-slate-900 dark:text-white">Active Warnings &amp; Recommended Solutions</h2>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-quick-backup" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> Export JSON Backup
+              </button>
+              <button type="button" id="btn-reset-usage-counter" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Reset Daily Counter
+              </button>
+            </div>
+          </div>
+          <div id="active-alerts-list" class="space-y-4"></div>
+        </section>
+
+        <!-- Split: Configure Warning Thresholds + Storage Breakdown -->
+        <div class="grid lg:grid-cols-12 gap-6 items-start">
+          <section class="lg:col-span-6 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+            <h3 class="font-display font-bold text-base text-slate-900 dark:text-white">Configure Warning Alert Thresholds</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Customize when warnings appear for Firebase free-plan quotas, browser cache size, and assessment seat limits.</p>
+
+            <form id="alert-config-form" class="mt-5 space-y-4">
+              <div class="grid grid-cols-2 gap-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Daily Reads Limit</label>
+                  <input type="number" id="cfg-reads-limit" min="100" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Reads Warn At (%)</label>
+                  <input type="number" id="cfg-reads-warn" min="10" max="99" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Daily Writes Limit</label>
+                  <input type="number" id="cfg-writes-limit" min="100" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Writes Warn At (%)</label>
+                  <input type="number" id="cfg-writes-warn" min="10" max="99" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Browser Cache Limit (KB)</label>
+                  <input type="number" id="cfg-cache-limit" min="512" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Cache Warn At (%)</label>
+                  <input type="number" id="cfg-cache-warn" min="10" max="99" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none" />
+                </div>
+
+                <div class="col-span-2">
+                  <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Assessment Enrollment Capacity Warn At (%)</label>
+                  <input type="number" id="cfg-enroll-warn" min="10" max="99" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none" />
+                </div>
+              </div>
+
+              <label class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                <span class="text-xs sm:text-sm font-medium">Show Warning Toast Popups on Admin Pages</span>
+                <input type="checkbox" id="cfg-toast-alerts" class="w-4 h-4 accent-indigo-600 rounded" />
+              </label>
+
+              <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                <button type="button" id="btn-reset-alert-defaults" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Reset Defaults</button>
+                <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">Save Alert Settings</button>
+              </div>
+            </form>
+          </section>
+
+          <div class="lg:col-span-6 space-y-6">
+            <!-- Enrollment Capacity Table -->
+            <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+                <h3 class="font-display font-bold text-base text-slate-900 dark:text-white">Published Assessment Seat Limits</h3>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <th class="px-4 py-2.5">Assessment</th>
+                      <th class="px-4 py-2.5">Code</th>
+                      <th class="px-4 py-2.5">Usage</th>
+                      <th class="px-4 py-2.5 text-right">Quick Fix</th>
+                    </tr>
+                  </thead>
+                  <tbody id="enrollment-capacity-tbody"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- Cache Breakdown Table -->
+            <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+                <h3 class="font-display font-bold text-base text-slate-900 dark:text-white">LocalStorage Cache Breakdown</h3>
+              </div>
+              <table class="w-full text-left border-collapse">
+                <tbody id="storage-breakdown-tbody"></tbody>
+              </table>
+            </section>
+          </div>
+        </div>
+
+        <!-- Always-Available Solutions Playbook -->
+        <section id="solutions-playbook" class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+          <div>
+            <h3 class="font-display font-bold text-lg text-slate-900 dark:text-white">Solution Playbook: What to Do When a Limit Alert Appears</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Follow these exact steps whenever any free-tier quota, cache size, or seat limit warning triggers.</p>
+          </div>
+
+          <div class="grid md:grid-cols-3 gap-4 text-xs">
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-2">
+              <div class="font-display font-bold text-sm text-indigo-600 dark:text-indigo-400">1. If Browser Cache (5 MB) Warns</div>
+              <ul class="list-disc list-inside space-y-1 text-slate-600 dark:text-slate-300">
+                <li>Click <strong>Export JSON Backup</strong> to save all records safely.</li>
+                <li>Click <strong>Clean Exam Sessions Cache</strong> when shown to purge finished session logs.</li>
+                <li>Delete old archived results/assessments or ask large batches (&gt;150 users) to use built-in SVG avatars instead of uploaded photos.</li>
+              </ul>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-2">
+              <div class="font-display font-bold text-sm text-sky-600 dark:text-sky-400">2. If Firebase Free Tier Reads/Writes Warn</div>
+              <ul class="list-disc list-inside space-y-1 text-slate-600 dark:text-slate-300">
+                <li>Spark Free Tier allows <strong>50,000 reads</strong> &amp; <strong>20,000 writes</strong> daily (resets at midnight Pacific Time).</li>
+                <li>Split large groups into separate exam time slots so daily reads stay below 50K.</li>
+                <li>For &gt;150 concurrent daily users, upgrade your project to <strong>Firebase Blaze</strong> (Pay-as-you-go) in Firebase Console with a billing budget alert.</li>
+              </ul>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-2">
+              <div class="font-display font-bold text-sm text-emerald-600 dark:text-emerald-400">3. If Assessment Seat Limit Reached</div>
+              <ul class="list-disc list-inside space-y-1 text-slate-600 dark:text-slate-300">
+                <li>Click <strong>+50 Seats</strong> right in the table above or inside the alert card.</li>
+                <li>Or open <strong>Assessments → Code Settings</strong> to set any custom seat limit or expiry date.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/storage.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/limits.js"></script>
+</body>
+</html>

@@ -528,6 +528,12 @@
     const pendingRetakes = role === 'admin'
       ? getData(KEYS.RETAKE_REQUESTS, []).filter((r) => r.status === 'Pending').length
       : 0;
+    const alertReport =
+      role === 'admin' && global.StorageManager.evaluateSystemAlerts
+        ? global.StorageManager.evaluateSystemAlerts()
+        : { alerts: [], alertConfig: { showToastAlerts: false } };
+    const activeAlertCount = alertReport.alerts.length;
+    const hasCriticalAlert = alertReport.alerts.some((a) => a.severity === 'critical');
 
     const adminNav = [
       { key: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard', href: 'dashboard.html' },
@@ -536,7 +542,15 @@
       { key: 'create-assessment', label: 'Create Assessment', icon: 'plus-circle', href: 'create-assessment.html' },
       { key: 'questions', label: 'Question Bank', icon: 'help-circle', href: 'questions.html' },
       { key: 'results', label: 'Results & Reports', icon: 'bar-chart-3', href: 'results.html' },
-      { key: 'retake-requests', label: 'Retake Requests', icon: 'rotate-ccw', href: 'retake-requests.html', badge: pendingRetakes }
+      { key: 'retake-requests', label: 'Retake Requests', icon: 'rotate-ccw', href: 'retake-requests.html', badge: pendingRetakes },
+      {
+        key: 'limits',
+        label: 'Limits & Alerts',
+        icon: 'shield-alert',
+        href: 'limits.html',
+        badge: activeAlertCount,
+        badgeVariant: hasCriticalAlert ? 'danger' : 'warning'
+      }
     ];
 
     const studentNav = [
@@ -588,8 +602,12 @@
                   ? 'nav-link-active font-semibold'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 font-medium';
                 const extraAttr = item.action ? `data-nav-action="${item.action}"` : '';
+                const badgeColor =
+                  item.badgeVariant === 'danger'
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-amber-500 text-slate-950';
                 const badgeHtml = item.badge > 0
-                  ? `<span class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950">${item.badge}</span>`
+                  ? `<span class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeColor}">${item.badge}</span>`
                   : '';
                 return `
                   <a href="${item.href}" ${extraAttr} class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition ${cls}">
@@ -715,6 +733,21 @@
 
     initTheme();
     if (global.lucide) global.lucide.createIcons();
+
+    if (
+      role === 'admin' &&
+      activePage !== 'limits' &&
+      activeAlertCount > 0 &&
+      alertReport.alertConfig.showToastAlerts &&
+      !sessionStorage.getItem('mcq_limit_toast_shown')
+    ) {
+      sessionStorage.setItem('mcq_limit_toast_shown', '1');
+      showToast(
+        `${activeAlertCount} system limit/quota alert(s) detected. Open "Limits & Alerts" for solutions.`,
+        hasCriticalAlert ? 'error' : 'warning',
+        5500
+      );
+    }
   }
 
   /* ----------------------------------------------------------

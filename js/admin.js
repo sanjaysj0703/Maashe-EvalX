@@ -19,6 +19,7 @@
     pushLocalDataToCloud,
     saveFirebaseOverride,
     clearFirebaseOverride,
+    evaluateSystemAlerts,
     onReady
   } = global.StorageManager;
   const { requireAdminAuth, renderPortalShell, timeAgo, escapeHtml, showToast, showConfirm } = global.AuthUI;
@@ -231,6 +232,42 @@
 
     renderActivities(settings.activities || []);
     renderCharts(assessments, enrollments, results);
+    renderDashboardAlerts();
+  }
+
+  function renderDashboardAlerts() {
+    const container = document.getElementById('dashboard-limit-alert-banner');
+    if (!container || typeof evaluateSystemAlerts !== 'function') return;
+
+    const { alerts } = evaluateSystemAlerts();
+    if (!alerts.length) {
+      container.classList.add('hidden');
+      container.innerHTML = '';
+      return;
+    }
+
+    const hasCritical = alerts.some((a) => a.severity === 'critical');
+    const styleCls = hasCritical
+      ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-300 dark:border-rose-500/40 text-rose-900 dark:text-rose-200'
+      : 'bg-amber-50 dark:bg-amber-500/10 border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-200';
+    const btnCls = hasCritical
+      ? 'bg-rose-600 hover:bg-rose-700 text-white'
+      : 'bg-amber-500 hover:bg-amber-600 text-slate-950';
+
+    container.className = `p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${styleCls}`;
+    container.innerHTML = `
+      <div class="flex items-start gap-3">
+        <i data-lucide="alert-triangle" class="w-5 h-5 shrink-0 mt-0.5"></i>
+        <div class="text-xs sm:text-sm">
+          <div class="font-bold">${alerts.length} Active Quota / Limit Warning(s): ${escapeHtml(alerts[0].title)}</div>
+          <div class="opacity-90 mt-0.5">${escapeHtml(alerts[0].summary)}</div>
+        </div>
+      </div>
+      <a href="limits.html" class="px-4 py-2 rounded-xl text-xs font-bold shrink-0 text-center transition ${btnCls}">
+        View Solutions &amp; Settings →
+      </a>
+    `;
+    if (global.lucide) global.lucide.createIcons({ nodes: [container] });
   }
 
   function init() {

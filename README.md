@@ -42,6 +42,9 @@ A modern, responsive, **100% static frontend** MCQ Assessment Management Platfor
 - **Retake Approval & Control (`admin/retake-requests.html`)**:
   - Toggle retake request availability per assessment from `admin/assessments.html` or `admin/create-assessment.html`
   - Review student retake requests with optional admin notes, Approve, Reject, or Revoke approvals
+- **Limits, Quotas & Alerts (`admin/limits.html`)**:
+  - Live meters for Browser `LocalStorage` cache usage, Firebase free-tier daily reads/writes, and per-assessment seat capacities
+  - Configurable warning thresholds, toast & dashboard alert banners, step-by-step solution playbook, and one-click actions (`+50 Seats`, `Clean Exam Sessions Cache`)
 
 ### Student Portal (`student/`)
 - **Registration & Login (`student/register.html`, `student/login.html`)**:
@@ -87,6 +90,7 @@ Exam Portal/
 │   ├── results.js         # Admin results table & student circular result report
 │   ├── retakes.js         # Retake request & admin approval workflow
 │   ├── profile.js         # Student profile, avatar picker, DP upload & personal details
+│   ├── limits.js          # Quota/cache meters, warning thresholds & remediation actions
 │   └── export.js          # 5-format exporter (.xlsx, .csv, .json, .docx, .pdf)
 ├── admin/
 │   ├── index.html
@@ -98,7 +102,8 @@ Exam Portal/
 │   ├── create-assessment.html
 │   ├── questions.html
 │   ├── results.html
-│   └── retake-requests.html
+│   ├── retake-requests.html
+│   └── limits.html
 └── student/
     ├── register.html
     ├── login.html
