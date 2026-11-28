@@ -25,6 +25,17 @@
       SETTINGS: 'mcq_settings'
     },
 
+    // Firebase Firestore Configuration for Multi-Device Cloud Sync on GitHub Pages.
+    FIREBASE_CONFIG: {
+      apiKey: 'AIzaSyCyrRo1cNL5YCIAW0UeDh2MT_JzLNAiC4E',
+      authDomain: 'maashe-evalx.firebaseapp.com',
+      projectId: 'maashe-evalx',
+      storageBucket: 'maashe-evalx.firebasestorage.app',
+      messagingSenderId: '814212626892',
+      appId: '1:814212626892:web:9b7361110ac9063eb90569',
+      measurementId: 'G-FZ4TPFX180'
+    },
+
     // SessionStorage Keys
     SESSION_KEYS: {
       ADMIN_SESSION: 'mcq_admin_session',
