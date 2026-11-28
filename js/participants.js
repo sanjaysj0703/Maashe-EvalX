@@ -498,7 +498,9 @@
         handleExport(btn.getAttribute('data-format'));
       });
     });
+
+    window.addEventListener('cloudsync', renderTable);
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  global.StorageManager.onReady(init);
 })(window);

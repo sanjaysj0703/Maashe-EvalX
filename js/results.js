@@ -208,6 +208,7 @@
     });
 
     render();
+    window.addEventListener('cloudsync', render);
   }
 
   /* ==========================================================
@@ -457,7 +458,7 @@
     if (global.lucide) global.lucide.createIcons({ nodes: [root] });
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  global.StorageManager.onReady(() => {
     initAdminResults();
     initStudentResult();
   });

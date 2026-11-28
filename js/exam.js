@@ -229,9 +229,10 @@
       autoSubmitted ? 'warning' : 'success'
     );
 
-    setTimeout(() => {
+    const flush = global.StorageManager.flushCloudWrites ? global.StorageManager.flushCloudWrites() : Promise.resolve();
+    flush.finally(() => {
       window.location.href = `result.html?resultId=${encodeURIComponent(resultRecord.id)}`;
-    }, 500);
+    });
   }
 
   function startCountdown() {
@@ -433,5 +434,5 @@
     startCountdown();
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  global.StorageManager.onReady(init);
 })(window);

@@ -120,6 +120,40 @@ The application initializes with an empty workspace ready for live use:
 
 ---
 
+## Multi-Device Cloud Sync Setup (Firebase Firestore for GitHub Pages)
+
+By default, `MAASHE EvalX` runs locally in the browser via `LocalStorage`. To make registrations, assessments, exam submissions, and retake requests sync in real time across all users' devices on GitHub Pages:
+
+1. Go to [Firebase Console](https://console.firebase.google.com/) and create a free project.
+2. In the left sidebar, open **Build → Firestore Database** → **Create database** (start in test mode or use the rules below).
+3. Under **Rules**, publish:
+   ```
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /{document=**} {
+         allow read, write: if true;
+       }
+     }
+   }
+   ```
+   *(Note: Open rules allow client-only static sites without Firebase Auth to read/write shared collections for classroom/team use. For hardened production security, add Firebase Authentication and user-scoped rules.)*
+4. Open **Project Settings → Your apps → Web (`</>`)**, register an app, and copy the `firebaseConfig` values into `FIREBASE_CONFIG` inside `js/config.js`:
+   ```js
+   FIREBASE_CONFIG: {
+     apiKey: 'YOUR_API_KEY',
+     authDomain: 'YOUR_PROJECT.firebaseapp.com',
+     projectId: 'YOUR_PROJECT_ID',
+     storageBucket: 'YOUR_PROJECT.appspot.com',
+     messagingSenderId: 'YOUR_SENDER_ID',
+     appId: 'YOUR_APP_ID'
+   }
+   ```
+5. Commit and push `js/config.js` to GitHub. Every visitor opening your GitHub Pages URL will automatically connect to the shared Firestore database, and the Admin Dashboard topbar will show **Cloud Synced**.
+6. If you already created assessments locally before connecting Firebase, click **Push Local Data to Cloud** on `admin/dashboard.html`.
+
+---
+
 ## Deploying to GitHub Pages
 
 All links, scripts, stylesheets, and assets use **relative paths** (e.g., `../js/storage.js`, `student/login.html`) with zero root-relative `/...` URLs, ensuring compatibility with both user sites (`username.github.io`) and project sites (`username.github.io/repo-name/`).

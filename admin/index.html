@@ -59,7 +59,7 @@
   <script src="../js/storage.js"></script>
   <script src="../js/auth.js"></script>
   <script>
-    (function () {
+    window.StorageManager.onReady(function () {
       const { getAdminSession, getAdminsList, toggleTheme } = window.AuthUI;
 
       if (getAdminSession()) {
@@ -69,16 +69,20 @@
 
       document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
 
-      const admins = getAdminsList();
-      const banner = document.getElementById('admin-status-banner');
-      if (admins.length === 0) {
-        banner.innerHTML = '<strong>First-time setup:</strong> No administrator account exists in this browser yet. Click <strong>Register Admin</strong> to create your admin account.';
-      } else {
-        banner.innerHTML = `<strong>${admins.length}</strong> registered administrator account(s) found in this browser. Sign in to open the dashboard.`;
+      function renderBanner() {
+        const admins = getAdminsList();
+        const banner = document.getElementById('admin-status-banner');
+        if (admins.length === 0) {
+          banner.innerHTML = '<strong>First-time setup:</strong> No administrator account exists yet. Click <strong>Register Admin</strong> to create your admin account.';
+        } else {
+          banner.innerHTML = `<strong>${admins.length}</strong> registered administrator account(s) ready. Sign in to open the dashboard.`;
+        }
       }
+      renderBanner();
+      window.addEventListener('cloudsync', renderBanner);
 
       if (window.lucide) window.lucide.createIcons();
-    })();
+    });
   </script>
 </body>
 </html>

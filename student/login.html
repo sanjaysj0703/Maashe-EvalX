@@ -80,7 +80,7 @@
   <script src="../js/storage.js"></script>
   <script src="../js/auth.js"></script>
   <script>
-    (function () {
+    window.StorageManager.onReady(function () {
       const { KEYS, getData } = window.StorageManager;
       const { loginStudent, resetStudentPassword, getStudentSession, toggleTheme, showToast } = window.AuthUI;
 
@@ -115,9 +115,9 @@
         }
         errBox.classList.add('hidden');
         showToast('Welcome, ' + res.user.fullName, 'success');
-        setTimeout(() => {
+        window.StorageManager.flushCloudWrites().finally(() => {
           window.location.href = 'dashboard.html';
-        }, 300);
+        });
       });
 
       const forgotModal = document.getElementById('forgot-modal');
@@ -145,7 +145,7 @@
       });
 
       if (window.lucide) window.lucide.createIcons();
-    })();
+    });
   </script>
 </body>
 </html>

@@ -557,13 +557,14 @@
         );
       }
 
-      setTimeout(() => {
+      const flush = global.StorageManager.flushCloudWrites ? global.StorageManager.flushCloudWrites() : Promise.resolve();
+      flush.finally(() => {
         if (!existing) {
           window.location.href = `questions.html?assessmentId=${encodeURIComponent(payload.id)}`;
         } else {
           window.location.href = 'assessments.html';
         }
-      }, 450);
+      });
     }
 
     form.addEventListener('submit', (e) => {
@@ -595,5 +596,5 @@
     initCreateEditAssessment();
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  global.StorageManager.onReady(init);
 })(window);

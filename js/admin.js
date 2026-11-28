@@ -9,7 +9,18 @@
 (function (global) {
   'use strict';
 
-  const { KEYS, getData, clearWorkspaceData, exportBackupJSON, importBackupJSON } = global.StorageManager;
+  const {
+    KEYS,
+    getData,
+    clearWorkspaceData,
+    exportBackupJSON,
+    importBackupJSON,
+    getCloudStatus,
+    pushLocalDataToCloud,
+    saveFirebaseOverride,
+    clearFirebaseOverride,
+    onReady
+  } = global.StorageManager;
   const { requireAdminAuth, renderPortalShell, timeAgo, escapeHtml, showToast, showConfirm } = global.AuthUI;
 
   let charts = {};
@@ -273,7 +284,7 @@
     document.getElementById('btn-clear-workspace')?.addEventListener('click', async () => {
       const ok = await showConfirm({
         title: 'Clear Workspace Data?',
-        message: 'This removes all participants, assessments, questions, enrollments, and results from LocalStorage while keeping your admin account.',
+        message: 'This removes all participants, assessments, questions, enrollments, and results while keeping your admin account.',
         confirmText: 'Clear All Data',
         variant: 'danger'
       });
@@ -282,7 +293,90 @@
       showToast('Workspace data cleared.', 'warning');
       refreshDashboard();
     });
+
+    // Live Cloud Sync status & setup controls
+    function renderCloudBanner() {
+      const statusEl = document.getElementById('cloud-sync-status-badge');
+      const descEl = document.getElementById('cloud-sync-desc');
+      const pushBtn = document.getElementById('btn-push-cloud');
+      const discBtn = document.getElementById('btn-disconnect-cloud');
+      if (!statusEl) return;
+
+      const st = getCloudStatus();
+      if (st.connected) {
+        statusEl.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
+        statusEl.textContent = 'Connected & Syncing Live';
+        if (descEl) descEl.textContent = 'All participants, assessments, questions, results, and retake requests sync in real time across devices via Firebase Firestore.';
+        pushBtn?.classList.remove('hidden');
+        if (localStorage.getItem('mcq_firebase_config_override')) discBtn?.classList.remove('hidden');
+      } else {
+        statusEl.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
+        statusEl.textContent = st.error ? 'Connection Error' : 'Local Browser Only';
+        if (descEl) {
+          descEl.textContent = st.error
+            ? `Cloud sync error: ${st.error}`
+            : 'Currently saving in this browser only. Connect a free Firebase Firestore database so friends on other devices appear here automatically.';
+        }
+        pushBtn?.classList.add('hidden');
+        discBtn?.classList.add('hidden');
+      }
+    }
+    renderCloudBanner();
+
+    const cloudModal = document.getElementById('cloud-setup-modal');
+    document.getElementById('btn-open-cloud-setup')?.addEventListener('click', () => {
+      cloudModal?.classList.remove('hidden');
+      cloudModal?.classList.add('flex');
+    });
+    document.getElementById('close-cloud-setup')?.addEventListener('click', () => {
+      cloudModal?.classList.add('hidden');
+      cloudModal?.classList.remove('flex');
+    });
+
+    document.getElementById('cloud-setup-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const raw = document.getElementById('cloud-config-json').value.trim();
+      try {
+        // Accept JSON or JS object snippet pasted from Firebase console
+        let parsed;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          const normalized = raw
+            .replace(/^\s*(?:const|let|var)\s+\w+\s*=\s*/, '')
+            .replace(/;\s*$/, '')
+            .replace(/([{,]\s*)([A-Za-z0-9_]+)\s*:/g, '$1"$2":')
+            .replace(/'/g, '"');
+          parsed = JSON.parse(normalized);
+        }
+        if (!parsed || !parsed.apiKey || !parsed.projectId) {
+          throw new Error('Config must include apiKey and projectId.');
+        }
+        saveFirebaseOverride(parsed);
+        showToast('Firebase config saved in this browser! Reloading to connect...', 'success');
+        setTimeout(() => window.location.reload(), 700);
+      } catch (err) {
+        showToast(err.message || 'Invalid Firebase config format.', 'error');
+      }
+    });
+
+    document.getElementById('btn-push-cloud')?.addEventListener('click', async () => {
+      try {
+        await pushLocalDataToCloud();
+        showToast('Local workspace data uploaded to Firebase Firestore!', 'success');
+      } catch (err) {
+        showToast(err.message || 'Failed to upload to cloud.', 'error');
+      }
+    });
+
+    document.getElementById('btn-disconnect-cloud')?.addEventListener('click', () => {
+      clearFirebaseOverride();
+      showToast('Browser Firebase override cleared. Reloading...', 'info');
+      setTimeout(() => window.location.reload(), 600);
+    });
+
+    window.addEventListener('cloudsync', refreshDashboard);
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  onReady(init);
 })(window);

@@ -348,7 +348,9 @@
       closeEnrollModal();
       renderDashboard(student);
     });
+
+    window.addEventListener('cloudsync', () => renderDashboard(global.AuthUI.getStudentSession() || student));
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  global.StorageManager.onReady(init);
 })(window);

@@ -636,16 +636,24 @@
     }
 
     if (topbarEl) {
+      const cloudState = global.StorageManager.getCloudStatus ? global.StorageManager.getCloudStatus() : { connected: false };
+      const adminStatusPill = cloudState.connected
+        ? `<span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Cloud Synced
+            </span>`
+        : `<a href="dashboard.html#cloud-sync" title="Configure Firebase Cloud Sync for multi-device access" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-200/70 dark:border-amber-500/30 hover:bg-amber-100 transition">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+              Local Browser Only
+            </a>`;
+
       const topbarProfileBtn =
         role === 'student'
           ? `<a href="profile.html" title="My Profile" class="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
               ${renderAvatarHtml(session, 'w-7 h-7', 'text-[10px]')}
               <span class="hidden sm:inline text-xs font-semibold text-slate-700 dark:text-slate-200 max-w-[120px] truncate">${escapeHtml(displayName)}</span>
             </a>`
-          : `<span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-              ${global.APP_CONFIG.APP_NAME}
-            </span>`;
+          : adminStatusPill;
 
       topbarEl.innerHTML = `
         <div class="h-16 px-4 sm:px-6 flex items-center justify-between gap-4">

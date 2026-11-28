@@ -71,7 +71,7 @@
   <script src="../js/storage.js"></script>
   <script src="../js/auth.js"></script>
   <script>
-    (function () {
+    window.StorageManager.onReady(function () {
       const { registerStudent, toggleTheme, showToast } = window.AuthUI;
       document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
 
@@ -93,13 +93,15 @@
         }
         errBox.classList.add('hidden');
         showToast('Registration successful! Redirecting to login...', 'success');
-        setTimeout(() => {
-          window.location.href = `login.html?email=${encodeURIComponent(res.user.email)}`;
-        }, 650);
+        window.StorageManager.flushCloudWrites().finally(() => {
+          setTimeout(() => {
+            window.location.href = `login.html?email=${encodeURIComponent(res.user.email)}`;
+          }, 300);
+        });
       });
 
       if (window.lucide) window.lucide.createIcons();
-    })();
+    });
   </script>
 </body>
 </html>

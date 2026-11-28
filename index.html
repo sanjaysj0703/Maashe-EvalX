@@ -196,14 +196,18 @@
   <script src="js/storage.js"></script>
   <script src="js/auth.js"></script>
   <script>
-    (function () {
+    window.StorageManager.onReady(function () {
       const { KEYS, getData } = window.StorageManager;
       const { toggleTheme, getStudentSession, logoutStudent, renderAvatarHtml, escapeHtml } = window.AuthUI;
 
-      document.getElementById('stat-users').textContent = getData(KEYS.USERS, []).length;
-      document.getElementById('stat-assessments').textContent = getData(KEYS.ASSESSMENTS, []).length;
-      document.getElementById('stat-questions').textContent = getData(KEYS.QUESTIONS, []).length;
-      document.getElementById('stat-results').textContent = getData(KEYS.RESULTS, []).length;
+      function updateStats() {
+        document.getElementById('stat-users').textContent = getData(KEYS.USERS, []).length;
+        document.getElementById('stat-assessments').textContent = getData(KEYS.ASSESSMENTS, []).length;
+        document.getElementById('stat-questions').textContent = getData(KEYS.QUESTIONS, []).length;
+        document.getElementById('stat-results').textContent = getData(KEYS.RESULTS, []).length;
+      }
+      updateStats();
+      window.addEventListener('cloudsync', updateStats);
 
       document.getElementById('landing-theme-toggle').addEventListener('click', toggleTheme);
 
@@ -314,7 +318,7 @@
       }
 
       if (window.lucide) window.lucide.createIcons();
-    })();
+    });
   </script>
 </body>
 </html>

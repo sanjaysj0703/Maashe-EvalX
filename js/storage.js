@@ -36,6 +36,22 @@
   let readyPromise = null;
   const memorySnapshots = {};
   const unsubscribers = [];
+  const pendingWrites = new Set();
+
+  function trackWrite(promise) {
+    if (!promise || typeof promise.finally !== 'function') return promise;
+    pendingWrites.add(promise);
+    promise.finally(() => pendingWrites.delete(promise));
+    return promise;
+  }
+
+  async function flushCloudWrites(timeoutMs = 3500) {
+    if (!pendingWrites.size) return true;
+    const all = Promise.allSettled(Array.from(pendingWrites));
+    const timer = new Promise((resolve) => setTimeout(resolve, timeoutMs));
+    await Promise.race([all, timer]);
+    return true;
+  }
 
   function safeParse(raw, fallback) {
     if (raw === null || raw === undefined || raw === '') return fallback;
@@ -103,17 +119,21 @@
       if (!item || !item.id) return;
       const serialized = JSON.stringify(item);
       if (prevMap.get(item.id) !== serialized) {
-        col.doc(String(item.id)).set(item).catch((err) => {
-          console.error(`Firestore set error (${key}/${item.id}):`, err);
-        });
+        trackWrite(
+          col.doc(String(item.id)).set(item).catch((err) => {
+            console.error(`Firestore set error (${key}/${item.id}):`, err);
+          })
+        );
       }
     });
 
     prevMap.forEach((_, oldId) => {
       if (!nextMap.has(oldId)) {
-        col.doc(String(oldId)).delete().catch((err) => {
-          console.error(`Firestore delete error (${key}/${oldId}):`, err);
-        });
+        trackWrite(
+          col.doc(String(oldId)).delete().catch((err) => {
+            console.error(`Firestore delete error (${key}/${oldId}):`, err);
+          })
+        );
       }
     });
 
@@ -122,11 +142,13 @@
 
   function syncActivitiesToCloud(activities) {
     if (!cloudDb || !cloudEnabled || !Array.isArray(activities)) return;
-    cloudDb
-      .collection('mcq_meta')
-      .doc('activities')
-      .set({ items: activities.slice(0, 40) })
-      .catch((err) => console.error('Firestore activities sync error:', err));
+    trackWrite(
+      cloudDb
+        .collection('mcq_meta')
+        .doc('activities')
+        .set({ items: activities.slice(0, 40) })
+        .catch((err) => console.error('Firestore activities sync error:', err))
+    );
   }
 
   function saveData(key, data) {
@@ -524,6 +546,7 @@
     getCloudStatus,
     ensureReady,
     onReady,
+    flushCloudWrites,
     pushLocalDataToCloud,
     saveFirebaseOverride,
     clearFirebaseOverride
@@ -536,4 +559,7 @@
   global.initializeDemoData = initializeStorage;
 
   initializeStorage(false);
+  if (typeof document !== 'undefined' && document.head) {
+    ensureReady();
+  }
 })(window);

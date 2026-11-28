@@ -150,6 +150,30 @@
           </div>
         </section>
 
+        <!-- Cloud Sync Status & Multi-Device Setup -->
+        <section id="cloud-sync" class="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h3 class="font-display font-bold text-base text-slate-900 dark:text-white">Multi-Device Cloud Sync (Firebase Firestore)</h3>
+                <span id="cloud-sync-status-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Checking...</span>
+              </div>
+              <p id="cloud-sync-desc" class="text-xs text-slate-500 dark:text-slate-400">Checking cloud sync status...</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button type="button" id="btn-push-cloud" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i> Push Local Data to Cloud
+              </button>
+              <button type="button" id="btn-open-cloud-setup" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white transition">
+                <i data-lucide="cloud" class="w-3.5 h-3.5"></i> Setup Cloud Sync
+              </button>
+              <button type="button" id="btn-disconnect-cloud" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition">
+                Disconnect Override
+              </button>
+            </div>
+          </div>
+        </section>
+
         <!-- Data Management & Backup Controls -->
         <section class="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -172,6 +196,30 @@
           </div>
         </section>
       </main>
+    </div>
+  </div>
+
+  <!-- Firebase Cloud Setup Modal -->
+  <div id="cloud-setup-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl animate-fade-up">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="font-display font-bold text-lg text-slate-900 dark:text-white">Connect Firebase Firestore</h3>
+        <button type="button" id="close-cloud-setup" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="mt-4 space-y-3 text-xs text-slate-600 dark:text-slate-300">
+        <p>To make friends on other devices automatically sync with your GitHub Pages site:</p>
+        <ol class="list-decimal list-inside space-y-1">
+          <li>Create a free project at <strong>console.firebase.google.com</strong> and enable <strong>Firestore Database</strong>.</li>
+          <li>Add a Web App in Project Settings and copy the <code class="font-mono font-semibold">firebaseConfig</code> object.</li>
+          <li>Paste it into <code class="font-mono font-semibold">FIREBASE_CONFIG</code> inside <code class="font-mono font-semibold">js/config.js</code> and push to GitHub (so all users connect automatically), or test it here in this browser first:</li>
+        </ol>
+      </div>
+      <form id="cloud-setup-form" class="mt-4 space-y-3">
+        <textarea id="cloud-config-json" rows="5" required placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...", "appId": "..."}' class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        <div class="flex justify-end gap-2">
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save &amp; Connect in This Browser</button>
+        </div>
+      </form>
     </div>
   </div>
 

@@ -549,5 +549,5 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  global.StorageManager.onReady(init);
 })(window);

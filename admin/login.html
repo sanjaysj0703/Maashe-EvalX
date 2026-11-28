@@ -95,7 +95,7 @@
   <script src="../js/storage.js"></script>
   <script src="../js/auth.js"></script>
   <script>
-    (function () {
+    window.StorageManager.onReady(function () {
       const { KEYS, getData } = window.StorageManager;
       const { loginAdmin, resetAdminPassword, getAdminSession, getAdminsList, toggleTheme, showToast } = window.AuthUI;
 
@@ -134,9 +134,9 @@
         }
         errBox.classList.add('hidden');
         showToast('Welcome back, ' + res.admin.name, 'success');
-        setTimeout(() => {
+        window.StorageManager.flushCloudWrites().finally(() => {
           window.location.href = 'dashboard.html';
-        }, 300);
+        });
       });
 
       const forgotModal = document.getElementById('forgot-admin-modal');
@@ -164,7 +164,7 @@
       });
 
       if (window.lucide) window.lucide.createIcons();
-    })();
+    });
   </script>
 </body>
 </html>

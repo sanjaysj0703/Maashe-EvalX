@@ -419,9 +419,13 @@
     assessmentFilter?.addEventListener('change', render);
 
     render();
+    window.addEventListener('cloudsync', () => {
+      refreshShell();
+      render();
+    });
   }
 
-  document.addEventListener('DOMContentLoaded', initAdminRetakeRequests);
+  global.StorageManager.onReady(initAdminRetakeRequests);
 
   global.RetakeService = {
     getRetakeRequests,
