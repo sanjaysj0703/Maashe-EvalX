@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Participants — MAASHE EvalX Admin</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../js/config.js"></script>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <!-- Export Libraries -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js"></script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen antialiased">
+  <div class="flex min-h-screen">
+    <aside id="app-sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 -translate-x-full lg:translate-x-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-transform duration-200 shrink-0"></aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header id="app-topbar" class="sticky top-0 z-20 glass-nav bg-white/85 dark:bg-slate-950/85 border-b border-slate-200 dark:border-slate-800"></header>
+
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-5">
+        <!-- Toolbar -->
+        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-3 flex-1">
+            <div class="relative flex-1 min-w-[220px] max-w-sm">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="participant-search" placeholder="Search by name, email, or ID..." class="w-full pl-10 pr-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+            <select id="status-filter" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm outline-none">
+              <option value="All">Status: All</option>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+            <select id="attendance-filter" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm outline-none">
+              <option value="All">Exams: All</option>
+              <option value="Attended">Attended ≥ 1</option>
+              <option value="None">No Attempts</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="export-scope-select" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium outline-none">
+              <option value="filtered">Export: Filtered</option>
+              <option value="all">Export: All Participants</option>
+            </select>
+
+            <div class="relative">
+              <button type="button" id="export-dropdown-btn" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+                <i data-lucide="download" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+                <span>Export</span>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+              </button>
+              <div id="export-dropdown-menu" class="hidden dropdown-panel absolute right-0 mt-2 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 z-30">
+                <button type="button" data-format="xlsx" class="w-full px-4 py-2 text-left text-xs font-medium hover:bg-indigo-50 dark:hover:bg-indigo-500/15 flex items-center gap-2.5"><i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i> Excel (.xlsx)</button>
+                <button type="button" data-format="csv" class="w-full px-4 py-2 text-left text-xs font-medium hover:bg-indigo-50 dark:hover:bg-indigo-500/15 flex items-center gap-2.5"><i data-lucide="file-text" class="w-4 h-4 text-sky-600"></i> CSV (.csv)</button>
+                <button type="button" data-format="json" class="w-full px-4 py-2 text-left text-xs font-medium hover:bg-indigo-50 dark:hover:bg-indigo-500/15 flex items-center gap-2.5"><i data-lucide="braces" class="w-4 h-4 text-amber-600"></i> JSON (.json)</button>
+                <button type="button" data-format="docx" class="w-full px-4 py-2 text-left text-xs font-medium hover:bg-indigo-50 dark:hover:bg-indigo-500/15 flex items-center gap-2.5"><i data-lucide="file-type" class="w-4 h-4 text-blue-600"></i> Word (.docx)</button>
+                <button type="button" data-format="pdf" class="w-full px-4 py-2 text-left text-xs font-medium hover:bg-indigo-50 dark:hover:bg-indigo-500/15 flex items-center gap-2.5"><i data-lucide="file" class="w-4 h-4 text-rose-600"></i> PDF (.pdf)</button>
+              </div>
+            </div>
+
+            <button type="button" id="btn-add-participant" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Add Participant
+            </button>
+          </div>
+        </div>
+
+        <!-- Table Card -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse data-table">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <th class="px-4 py-3.5 cursor-pointer select-none" data-sort-key="id">ID <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-4 py-3.5 cursor-pointer select-none" data-sort-key="fullName">Full Name <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-4 py-3.5 cursor-pointer select-none" data-sort-key="email">Email ID <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-4 py-3.5 cursor-pointer select-none" data-sort-key="registrationDate">Registered <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-4 py-3.5 cursor-pointer select-none text-center" data-sort-key="examsAttended">Exams <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-4 py-3.5 cursor-pointer select-none text-center" data-sort-key="avgPercentage">Avg % <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-4 py-3.5 cursor-pointer select-none" data-sort-key="status">Status <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-4 py-3.5">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="participants-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="px-4 py-3.5 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span id="participants-summary" class="text-xs text-slate-500 dark:text-slate-400"></span>
+              <select id="page-size-select" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs">
+                <option value="8" selected>8 / page</option>
+                <option value="15">15 / page</option>
+                <option value="30">30 / page</option>
+              </select>
+            </div>
+            <div id="participants-pagination" class="flex items-center gap-1.5 flex-wrap"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- View Participant Modal -->
+  <div id="participant-view-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl animate-fade-up">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="font-display font-bold text-lg text-slate-900 dark:text-white">Participant Details</h3>
+        <button type="button" data-close-modal="participant-view-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="participant-view-body" class="mt-4"></div>
+    </div>
+  </div>
+
+  <!-- Edit / Add Participant Modal -->
+  <div id="participant-edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl animate-fade-up">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+        <h3 id="edit-modal-title" class="font-display font-bold text-lg text-slate-900 dark:text-white">Edit Participant</h3>
+        <button type="button" data-close-modal="participant-edit-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="participant-edit-form" class="mt-4 space-y-3.5">
+        <input type="hidden" id="edit-user-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Full Name</label>
+          <input type="text" id="edit-full-name" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Email ID</label>
+          <input type="email" id="edit-email" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Department</label>
+            <input type="text" id="edit-department" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Account Status</label>
+            <select id="edit-status" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Password</label>
+          <input type="password" id="edit-password" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          <p id="edit-password-hint" class="text-[11px] text-slate-400 mt-1"></p>
+        </div>
+        <div class="pt-2 flex justify-end gap-2.5">
+          <button type="button" data-close-modal="participant-edit-modal" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../js/storage.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/export.js"></script>
+  <script src="../js/participants.js"></script>
+</body>
+</html>

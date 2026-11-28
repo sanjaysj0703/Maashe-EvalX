@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Registration — MAASHE EvalX</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../js/config.js"></script>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col justify-center py-10 px-4 antialiased">
+  <div class="max-w-md w-full mx-auto">
+    <div class="flex items-center justify-between mb-6">
+      <a href="index.html" class="flex items-center gap-2.5">
+        <img src="../assets/images/logo.svg" alt="MAASHE EvalX" class="w-9 h-9 rounded-xl shadow-sm" />
+        <div>
+          <span class="font-display font-extrabold text-lg text-slate-900 dark:text-white">MAASHE EvalX</span>
+          <span class="ml-1.5 px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-slate-900 text-white dark:bg-indigo-600">Admin</span>
+        </div>
+      </a>
+      <button type="button" id="theme-toggle-btn" class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i data-lucide="moon" data-theme-icon class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl animate-fade-up">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="shield-plus" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="font-display font-extrabold text-xl sm:text-2xl text-slate-900 dark:text-white">Admin Registration</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Create an administrator account for MAASHE EvalX</p>
+        </div>
+      </div>
+
+      <form id="admin-register-form" class="mt-5 space-y-4">
+        <div>
+          <label for="admin-reg-name" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">Full Name *</label>
+          <input type="text" id="admin-reg-name" required placeholder="Enter full name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="admin-reg-username" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">Username *</label>
+            <input type="text" id="admin-reg-username" required placeholder="Choose a username" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="admin-reg-dept" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">Organization / Dept</label>
+            <input type="text" id="admin-reg-dept" placeholder="Department or organization" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="admin-reg-email" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">Admin Email ID *</label>
+          <input type="email" id="admin-reg-email" required placeholder="Enter admin email address" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div>
+          <label for="admin-reg-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">Create Password *</label>
+          <input type="password" id="admin-reg-password" required minlength="6" placeholder="Minimum 6 characters" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div>
+          <label for="admin-reg-confirm" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">Confirm Password *</label>
+          <input type="password" id="admin-reg-confirm" required minlength="6" placeholder="Re-enter password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div id="admin-reg-error" class="hidden p-3 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300"></div>
+
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition">
+          Register Admin Account
+        </button>
+      </form>
+
+      <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+        Already have an admin account? <a href="login.html" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Sign in here</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/storage.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    (function () {
+      const { registerAdmin, toggleTheme, showToast } = window.AuthUI;
+      document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
+
+      document.getElementById('admin-register-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById('admin-reg-error');
+        const res = registerAdmin({
+          fullName: document.getElementById('admin-reg-name').value,
+          username: document.getElementById('admin-reg-username').value,
+          department: document.getElementById('admin-reg-dept').value,
+          email: document.getElementById('admin-reg-email').value,
+          password: document.getElementById('admin-reg-password').value,
+          confirmPassword: document.getElementById('admin-reg-confirm').value
+        });
+
+        if (!res.ok) {
+          errBox.textContent = res.error;
+          errBox.classList.remove('hidden');
+          return;
+        }
+        errBox.classList.add('hidden');
+        showToast('Admin account created! Redirecting to Admin Login...', 'success');
+        setTimeout(() => {
+          window.location.href = `login.html?identifier=${encodeURIComponent(res.admin.email)}`;
+        }, 650);
+      });
+
+      if (window.lucide) window.lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Portal — MAASHE EvalX</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../js/config.js"></script>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col justify-center py-12 px-4 antialiased">
+  <div class="max-w-lg w-full mx-auto">
+    <div class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-3">
+        <img src="../assets/images/logo.svg" alt="MAASHE EvalX" class="w-10 h-10 rounded-xl shadow-md" />
+        <div>
+          <span class="font-display font-extrabold text-xl text-slate-900 dark:text-white">MAASHE EvalX</span>
+          <span class="ml-1.5 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-slate-900 text-white dark:bg-indigo-600">Admin Portal</span>
+        </div>
+      </div>
+      <button type="button" id="theme-toggle-btn" title="Toggle Light/Dark Mode" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <i data-lucide="moon" data-theme-icon class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="p-7 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl animate-fade-up space-y-6">
+      <div class="flex items-start gap-4">
+        <div class="w-12 h-12 rounded-2xl bg-slate-900 dark:bg-indigo-600 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="shield-check" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="font-display font-extrabold text-2xl text-slate-900 dark:text-white">Administrator Console</h1>
+          <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Standalone administration portal for managing assessments, question banks, enrollment codes, participants, and analytics.
+          </p>
+        </div>
+      </div>
+
+      <div id="admin-status-banner" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300"></div>
+
+      <div class="grid sm:grid-cols-2 gap-3.5">
+        <a href="login.html" class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>Admin Login</span>
+        </a>
+        <a href="register.html" class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-sm transition">
+          <i data-lucide="shield-plus" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+          <span>Register Admin</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/storage.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    (function () {
+      const { getAdminSession, getAdminsList, toggleTheme } = window.AuthUI;
+
+      if (getAdminSession()) {
+        window.location.href = 'dashboard.html';
+        return;
+      }
+
+      document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
+
+      const admins = getAdminsList();
+      const banner = document.getElementById('admin-status-banner');
+      if (admins.length === 0) {
+        banner.innerHTML = '<strong>First-time setup:</strong> No administrator account exists in this browser yet. Click <strong>Register Admin</strong> to create your admin account.';
+      } else {
+        banner.innerHTML = `<strong>${admins.length}</strong> registered administrator account(s) found in this browser. Sign in to open the dashboard.`;
+      }
+
+      if (window.lucide) window.lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>

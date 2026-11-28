@@ -1,0 +1,176 @@
+/* MAASHE EvalX Enterprise Assessment Platform - Custom Styles */
+:root {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-sans);
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.6);
+}
+
+/* Animations */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pulseSoft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes spinSlow {
+  to { transform: rotate(360deg); }
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.25s ease-out both;
+}
+
+/* Toast animations */
+.toast-enter {
+  animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Glass & Enterprise Surface Utilities */
+.glass-nav {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.saas-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.saas-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Table row hover */
+.data-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+/* Sidebar link active indicator */
+.nav-link-active {
+  background: linear-gradient(90deg, rgba(79, 70, 229, 0.14) 0%, rgba(99, 102, 241, 0.04) 100%);
+  color: #4f46e5;
+  border-right: 3px solid #4f46e5;
+}
+.dark .nav-link-active {
+  background: linear-gradient(90deg, rgba(99, 102, 241, 0.22) 0%, rgba(99, 102, 241, 0.05) 100%);
+  color: #818cf8;
+  border-right: 3px solid #818cf8;
+}
+
+/* Exam Option Radio Card */
+.option-card {
+  transition: all 0.16s ease;
+}
+.option-card:hover {
+  border-color: #6366f1;
+}
+.option-card.selected {
+  border-color: #4f46e5;
+  background-color: rgba(79, 70, 229, 0.08);
+  box-shadow: 0 0 0 1px #4f46e5;
+}
+.dark .option-card.selected {
+  border-color: #818cf8;
+  background-color: rgba(99, 102, 241, 0.18);
+  box-shadow: 0 0 0 1px #818cf8;
+}
+
+/* Circular Progress Ring */
+.circular-progress-ring {
+  transition: stroke-dashoffset 1s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+
+/* Loading Spinner */
+.loader-spinner {
+  width: 2rem;
+  height: 2rem;
+  border: 3px solid rgba(99, 102, 241, 0.2);
+  border-top-color: #4f46e5;
+  border-radius: 9999px;
+  animation: spinSlow 0.75s linear infinite;
+}
+
+/* Dropdown menu transition */
+.dropdown-panel {
+  transform-origin: top right;
+  animation: fadeSlideUp 0.18s ease-out both;
+}
+
+/* Animated Show / Hide Password Toggle */
+@keyframes pwEyePop {
+  0% { transform: scale(1); }
+  45% { transform: scale(0.84) rotate(-6deg); }
+  75% { transform: scale(1.1) rotate(3deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.pw-toggle-btn {
+  transition: color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+}
+
+.pw-toggle-btn.pw-animating svg {
+  animation: pwEyePop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pw-toggle-btn .pw-eye-slash {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.pw-toggle-btn.is-visible .pw-eye-slash {
+  stroke-dashoffset: 28;
+  opacity: 0;
+}
+
+.pw-toggle-btn .pw-eye-pupil {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center;
+}
+
+.pw-toggle-btn.is-visible .pw-eye-pupil {
+  transform: scale(1.18);
+}

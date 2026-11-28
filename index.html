@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAASHE EvalX — Smart MCQ Assessment Management Platform</title>
+  <link rel="icon" type="image/svg+xml" href="assets/images/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="js/config.js"></script>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col antialiased selection:bg-indigo-600 selection:text-white">
+
+  <!-- Top Navigation (Student Portal Entry) -->
+  <header class="sticky top-0 z-40 glass-nav bg-white/85 dark:bg-slate-950/85 border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <a href="index.html" class="flex items-center gap-3">
+        <img src="assets/images/logo.svg" alt="MAASHE EvalX" class="w-9 h-9 rounded-xl shadow-md" />
+        <div>
+          <span class="font-display font-extrabold text-lg tracking-tight text-slate-900 dark:text-white">MAASHE EvalX</span>
+          <span class="ml-1.5 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">Assessment Suite</span>
+        </div>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300">
+        <a href="#features" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">Features</a>
+        <a href="#how-it-works" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">How It Works</a>
+      </nav>
+
+      <div class="flex items-center gap-2.5">
+        <button type="button" id="landing-theme-toggle" title="Toggle Light/Dark Mode" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i data-lucide="moon" data-theme-icon class="w-4 h-4"></i>
+        </button>
+        <div id="landing-nav-actions" class="flex items-center gap-2.5"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <main class="flex-1">
+    <section class="relative overflow-hidden pt-12 pb-20 lg:pt-20 lg:pb-28">
+      <div class="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-indigo-100/80 via-slate-50 to-white dark:from-indigo-950/40 dark:via-slate-950 dark:to-slate-950"></div>
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid lg:grid-cols-12 gap-12 items-center">
+          <div class="lg:col-span-7 animate-fade-up">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200/80 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-semibold mb-6">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              MAASHE EvalX • Static Frontend Examination Suite
+            </div>
+
+            <h1 class="font-display text-4xl sm:text-5xl lg:text-[3.4rem] font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.12]">
+              Smart MCQ Assessment &amp; <span class="bg-gradient-to-r from-indigo-600 via-blue-600 to-sky-500 bg-clip-text text-transparent">Analytics Platform</span>
+            </h1>
+
+            <p class="mt-5 text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
+              Enroll in timed assessments using an enrollment code, attempt multiple-choice examinations with live progress tracking, and review instant score breakdowns with performance feedback — all running seamlessly in your browser.
+            </p>
+
+            <!-- Student Portal Entry Actions -->
+            <div id="landing-hero-actions" class="mt-8 grid sm:grid-cols-2 gap-4 max-w-xl"></div>
+          </div>
+
+          <!-- Live Platform Snapshot Card -->
+          <div class="lg:col-span-5 animate-fade-up">
+            <div class="relative rounded-3xl bg-gradient-to-br from-navy-900 via-slate-900 to-indigo-950 p-6 sm:p-7 text-white shadow-2xl border border-slate-800">
+              <div class="flex items-center justify-between pb-5 border-b border-white/10">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                  <span class="text-xs font-semibold uppercase tracking-wider text-indigo-200">Live Platform Status</span>
+                </div>
+                <span class="text-xs font-mono text-slate-400">MAASHE EvalX</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3.5 mt-5">
+                <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+                  <div class="text-xs text-slate-400">Registered Candidates</div>
+                  <div id="stat-users" class="mt-1 font-display text-2xl font-bold text-white">0</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+                  <div class="text-xs text-slate-400">Assessments</div>
+                  <div id="stat-assessments" class="mt-1 font-display text-2xl font-bold text-indigo-300">0</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+                  <div class="text-xs text-slate-400">Active Questions</div>
+                  <div id="stat-questions" class="mt-1 font-display text-2xl font-bold text-sky-300">0</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+                  <div class="text-xs text-slate-400">Exam Attempts</div>
+                  <div id="stat-results" class="mt-1 font-display text-2xl font-bold text-emerald-300">0</div>
+                </div>
+              </div>
+
+              <div class="mt-5 p-4 rounded-2xl bg-indigo-500/15 border border-indigo-400/25">
+                <div class="flex items-center justify-between text-xs text-indigo-200 font-semibold">
+                  <span>Candidate Quick Workflow</span>
+                  <i data-lucide="compass" class="w-4 h-4"></i>
+                </div>
+                <p class="mt-2 text-xs text-slate-300 leading-relaxed">
+                  Register an account, sign in to your Student Dashboard, enter the assessment code provided by your instructor, and complete your exam before the timer expires.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="py-16 bg-white dark:bg-slate-900/50 border-y border-slate-200/80 dark:border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center max-w-2xl mx-auto">
+          <span class="text-xs font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">Capabilities</span>
+          <h2 class="mt-2 font-display text-3xl font-extrabold text-slate-900 dark:text-white">Built for Modern Academic &amp; Enterprise Testing</h2>
+          <p class="mt-3 text-sm text-slate-600 dark:text-slate-400">Everything required to author, distribute, time, grade, and export MCQ assessments directly from a static web application.</p>
+        </div>
+
+        <div class="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div class="saas-card p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div class="w-11 h-11 rounded-xl bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <i data-lucide="sliders" class="w-5 h-5"></i>
+            </div>
+            <h3 class="mt-4 font-display font-bold text-lg text-slate-900 dark:text-white">Configurable Assessments</h3>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Configure duration, passing percentage, marks per question, negative marking, question/option shuffling, retakes, and scheduling windows.</p>
+          </div>
+
+          <div class="saas-card p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div class="w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+              <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+            </div>
+            <h3 class="mt-4 font-display font-bold text-lg text-slate-900 dark:text-white">Dynamic Question Bank &amp; Import</h3>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Build questions interactively, reorder, duplicate, preview, bulk add, or import directly from Excel (.xlsx) and CSV files via SheetJS.</p>
+          </div>
+
+          <div class="saas-card p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div class="w-11 h-11 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <i data-lucide="timer" class="w-5 h-5"></i>
+            </div>
+            <h3 class="mt-4 font-display font-bold text-lg text-slate-900 dark:text-white">Resilient Exam Interface</h3>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">One-question-at-a-time layout with mark-for-review, question navigator palette, live countdown, auto-submit, and refresh recovery.</p>
+          </div>
+
+          <div class="saas-card p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div class="w-11 h-11 rounded-xl bg-violet-100 dark:bg-violet-500/20 text-violet-600 dark:text-violet-400 flex items-center justify-center">
+              <i data-lucide="key-round" class="w-5 h-5"></i>
+            </div>
+            <h3 class="mt-4 font-display font-bold text-lg text-slate-900 dark:text-white">Enrollment Code Controls</h3>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Auto-generate unique enrollment codes on publish, set enrollment limits and expiry dates, toggle availability, or regenerate codes anytime.</p>
+          </div>
+
+          <div class="saas-card p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div class="w-11 h-11 rounded-xl bg-sky-100 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+              <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+            </div>
+            <h3 class="mt-4 font-display font-bold text-lg text-slate-900 dark:text-white">Visual Performance Insights</h3>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Instant animated circular progress results, question-by-question answer explanations, and detailed Chart.js analytics.</p>
+          </div>
+
+          <div class="saas-card p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div class="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <i data-lucide="download" class="w-5 h-5"></i>
+            </div>
+            <h3 class="mt-4 font-display font-bold text-lg text-slate-900 dark:text-white">5-Format Document Export</h3>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Export participant rosters and evaluation reports in Excel (.xlsx), CSV, JSON, Word (.docx), and PDF — for all or filtered records.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works -->
+    <section id="how-it-works" class="py-16">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="p-7 sm:p-9 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
+          <div id="landing-cta-copy" class="space-y-2 max-w-xl">
+            <span class="text-xs font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">Ready to Begin?</span>
+            <h2 class="font-display font-extrabold text-2xl text-slate-900 dark:text-white">Join an Assessment on MAASHE EvalX</h2>
+            <p class="text-sm text-slate-600 dark:text-slate-400">Create a student profile or sign in to enter your unique assessment code and start your examination.</p>
+          </div>
+          <div id="landing-cta-actions" class="flex flex-wrap items-center gap-3 shrink-0"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 py-6">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+      <div>&copy; 2026 MAASHE EvalX — Smart MCQ Assessment Management Platform.</div>
+      <div>100% Static Frontend • HTML5 • Tailwind CSS • Vanilla JS</div>
+    </div>
+  </footer>
+
+  <script src="js/storage.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    (function () {
+      const { KEYS, getData } = window.StorageManager;
+      const { toggleTheme, getStudentSession, logoutStudent, renderAvatarHtml, escapeHtml } = window.AuthUI;
+
+      document.getElementById('stat-users').textContent = getData(KEYS.USERS, []).length;
+      document.getElementById('stat-assessments').textContent = getData(KEYS.ASSESSMENTS, []).length;
+      document.getElementById('stat-questions').textContent = getData(KEYS.QUESTIONS, []).length;
+      document.getElementById('stat-results').textContent = getData(KEYS.RESULTS, []).length;
+
+      document.getElementById('landing-theme-toggle').addEventListener('click', toggleTheme);
+
+      const student = getStudentSession();
+      const navActions = document.getElementById('landing-nav-actions');
+      const heroActions = document.getElementById('landing-hero-actions');
+      const ctaCopy = document.getElementById('landing-cta-copy');
+      const ctaActions = document.getElementById('landing-cta-actions');
+
+      if (student) {
+        navActions.innerHTML = `
+          <a href="student/profile.html" title="My Profile" class="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            ${renderAvatarHtml(student, 'w-7 h-7', 'text-[10px]')}
+            <span class="hidden sm:inline text-xs font-semibold text-slate-700 dark:text-slate-200 max-w-[130px] truncate">${escapeHtml(student.fullName)}</span>
+          </a>
+          <a href="student/dashboard.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-600/25 transition">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            <span>Dashboard</span>
+          </a>
+          <button type="button" id="landing-logout-btn" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>Logout</span>
+          </button>
+        `;
+
+        heroActions.innerHTML = `
+          <a href="student/dashboard.html" class="group p-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-600/20 hover:-translate-y-0.5 transition flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
+                <i data-lucide="layout-dashboard" class="w-5 h-5 text-white"></i>
+              </div>
+              <i data-lucide="arrow-right" class="w-4 h-4 opacity-80 group-hover:translate-x-1 transition"></i>
+            </div>
+            <div class="mt-4">
+              <div class="font-display font-bold text-lg">My Dashboard</div>
+              <p class="mt-1 text-xs text-indigo-100">Continue your assessments, enroll with codes &amp; view results</p>
+            </div>
+          </a>
+
+          <a href="student/profile.html" class="group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-400 dark:hover:border-indigo-500 hover:-translate-y-0.5 transition flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              ${renderAvatarHtml(student, 'w-10 h-10', 'text-xs')}
+              <i data-lucide="arrow-right" class="w-4 h-4 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-1 transition"></i>
+            </div>
+            <div class="mt-4">
+              <div class="font-display font-bold text-lg text-slate-900 dark:text-white truncate">${escapeHtml(student.fullName)}</div>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">View or update your display picture and personal details</p>
+            </div>
+          </a>
+        `;
+
+        ctaCopy.innerHTML = `
+          <span class="text-xs font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">Signed In</span>
+          <h2 class="font-display font-extrabold text-2xl text-slate-900 dark:text-white">Welcome back, ${escapeHtml(student.fullName)}</h2>
+          <p class="text-sm text-slate-600 dark:text-slate-400">Jump right back into your enrolled assessments or customize your candidate profile.</p>
+        `;
+
+        ctaActions.innerHTML = `
+          <a href="student/profile.html" class="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition">My Profile</a>
+          <a href="student/dashboard.html" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">Open Dashboard</a>
+        `;
+
+        document.getElementById('landing-logout-btn')?.addEventListener('click', () => logoutStudent('index.html'));
+      } else {
+        navActions.innerHTML = `
+          <a href="student/register.html" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i data-lucide="user-plus" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+            Register
+          </a>
+          <a href="student/login.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-600/25 transition">
+            <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+            Student Login
+          </a>
+        `;
+
+        heroActions.innerHTML = `
+          <a href="student/login.html" class="group p-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-600/20 hover:-translate-y-0.5 transition flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
+                <i data-lucide="log-in" class="w-5 h-5 text-white"></i>
+              </div>
+              <i data-lucide="arrow-right" class="w-4 h-4 opacity-80 group-hover:translate-x-1 transition"></i>
+            </div>
+            <div class="mt-4">
+              <div class="font-display font-bold text-lg">Student Login</div>
+              <p class="mt-1 text-xs text-indigo-100">Access enrolled assessments, take exams &amp; view results</p>
+            </div>
+          </a>
+
+          <a href="student/register.html" class="group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-400 dark:hover:border-indigo-500 hover:-translate-y-0.5 transition flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <i data-lucide="user-plus" class="w-5 h-5"></i>
+              </div>
+              <i data-lucide="arrow-right" class="w-4 h-4 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-1 transition"></i>
+            </div>
+            <div class="mt-4">
+              <div class="font-display font-bold text-lg text-slate-900 dark:text-white">Student Register</div>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Create your candidate account and enroll with a code</p>
+            </div>
+          </a>
+        `;
+
+        ctaActions.innerHTML = `
+          <a href="student/register.html" class="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition">Create Student Account</a>
+          <a href="student/login.html" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">Student Login</a>
+        `;
+      }
+
+      if (window.lucide) window.lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>

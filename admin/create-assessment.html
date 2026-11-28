@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Assessment — MAASHE EvalX Admin</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../js/config.js"></script>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen antialiased">
+  <div class="flex min-h-screen">
+    <aside id="app-sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 -translate-x-full lg:translate-x-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-transform duration-200 shrink-0"></aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header id="app-topbar" class="sticky top-0 z-20 glass-nav bg-white/85 dark:bg-slate-950/85 border-b border-slate-200 dark:border-slate-800"></header>
+
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl w-full mx-auto">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 id="form-heading" class="font-display font-bold text-xl text-slate-900 dark:text-white">Create New Assessment</h2>
+          <a href="assessments.html" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back to Assessments
+          </a>
+        </div>
+
+        <form id="assessment-form" class="p-6 sm:p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-6">
+          <div class="grid sm:grid-cols-2 gap-5">
+            <div class="sm:col-span-2">
+              <label for="asm-title" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Assessment Title *</label>
+              <input type="text" id="asm-title" required placeholder="Enter assessment title" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div>
+              <label for="asm-subject" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Subject / Category *</label>
+              <input type="text" id="asm-subject" required placeholder="Enter subject or category" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div>
+              <label for="asm-duration" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Duration (Minutes) *</label>
+              <input type="number" id="asm-duration" min="1" value="20" required class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="asm-description" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Description</label>
+              <textarea id="asm-description" rows="2" placeholder="Briefly describe the assessment topics and target audience..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-3 gap-5 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div>
+              <label for="asm-total-questions" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Total Questions *</label>
+              <input type="number" id="asm-total-questions" min="1" value="10" required class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="asm-passing" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Passing Percentage (%) *</label>
+              <input type="number" id="asm-passing" min="0" max="100" value="60" required class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="asm-marks-per-q" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Marks Per Question *</label>
+              <input type="number" id="asm-marks-per-q" min="0.5" step="0.5" value="2" required class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-5 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div>
+              <label for="asm-start-date" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Start Date</label>
+              <input type="date" id="asm-start-date" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="asm-end-date" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">End Date</label>
+              <input type="date" id="asm-end-date" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="asm-instructions" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Candidate Instructions</label>
+              <textarea id="asm-instructions" rows="3" placeholder="Enter candidate exam instructions..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+          </div>
+
+          <!-- Behavior Switches -->
+          <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">Exam Rules &amp; Behavior</h3>
+            <div class="grid sm:grid-cols-2 gap-3">
+              <label class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                <span class="text-sm font-medium">Negative Marking</span>
+                <input type="checkbox" id="asm-neg-marking" class="w-4 h-4 accent-indigo-600 rounded" />
+              </label>
+              <div id="asm-neg-marks-wrap" class="hidden flex items-center justify-between p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30">
+                <label for="asm-neg-marks" class="text-xs font-semibold text-rose-700 dark:text-rose-300">Penalty per wrong answer:</label>
+                <input type="number" id="asm-neg-marks" min="0" step="0.25" value="0.5" class="w-24 px-2.5 py-1 rounded-lg border border-rose-300 dark:border-rose-600 bg-white dark:bg-slate-800 text-sm text-right" />
+              </div>
+              <label class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                <span class="text-sm font-medium">Shuffle Questions</span>
+                <input type="checkbox" id="asm-shuffle-q" class="w-4 h-4 accent-indigo-600 rounded" />
+              </label>
+              <label class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                <span class="text-sm font-medium">Shuffle Options</span>
+                <input type="checkbox" id="asm-shuffle-opt" class="w-4 h-4 accent-indigo-600 rounded" />
+              </label>
+              <label class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                <span class="text-sm font-medium">Allow Retakes</span>
+                <input type="checkbox" id="asm-allow-retakes" checked class="w-4 h-4 accent-indigo-600 rounded" />
+              </label>
+              <label class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                <span class="text-sm font-medium">Show Results Immediately</span>
+                <input type="checkbox" id="asm-show-results" checked class="w-4 h-4 accent-indigo-600 rounded" />
+              </label>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-end gap-3">
+            <a href="assessments.html" class="px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</a>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white transition">Save Assessment</button>
+            <button type="button" id="btn-save-and-publish" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">Save &amp; Publish</button>
+          </div>
+        </form>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/storage.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/assessments.js"></script>
+</body>
+</html>

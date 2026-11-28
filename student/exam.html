@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Examination — MAASHE EvalX</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../js/config.js"></script>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col antialiased">
+
+  <!-- Exam Header Bar -->
+  <header class="sticky top-0 z-30 glass-nav bg-white/90 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <img src="../assets/images/logo.svg" alt="MAASHE EvalX" class="w-9 h-9 rounded-xl shrink-0" />
+        <div class="min-w-0">
+          <h1 id="exam-title" class="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white truncate">Loading Exam...</h1>
+          <p id="exam-subtitle" class="text-xs text-slate-500 dark:text-slate-400 truncate"></p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div id="exam-timer-badge" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white font-mono font-bold text-sm">
+          <i data-lucide="clock" class="w-4 h-4"></i>
+          <span id="exam-timer-display">00:00</span>
+        </div>
+        <button type="button" id="exam-theme-toggle" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="moon" data-theme-icon class="w-4 h-4"></i>
+        </button>
+        <button type="button" id="btn-submit-exam" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+          Submit Exam
+        </button>
+      </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="h-1.5 w-full bg-slate-200 dark:bg-slate-800">
+      <div id="exam-progress-bar" class="h-full bg-gradient-to-r from-indigo-600 to-sky-500 transition-all duration-300" style="width: 0%"></div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 grid lg:grid-cols-12 gap-6 items-start">
+    <!-- Left: Active Question Area -->
+    <section class="lg:col-span-8 p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span id="q-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">Question 1</span>
+        <span id="q-marks-badge" class="text-xs font-semibold text-slate-500 dark:text-slate-400"></span>
+      </div>
+
+      <h2 id="q-prompt" class="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white leading-relaxed"></h2>
+
+      <div id="q-options-container" class="space-y-3"></div>
+
+      <!-- Controls -->
+      <div class="pt-5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-mark-review" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-amber-300"></button>
+          <button type="button" id="btn-clear-answer" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i data-lucide="eraser" class="w-4 h-4"></i> Clear Answer
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-prev-question" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i> Previous
+          </button>
+          <button type="button" id="btn-next-question" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white transition">
+            Next <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Question Navigation Panel -->
+    <aside class="lg:col-span-4 p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-5 lg:sticky lg:top-24">
+      <div>
+        <h3 class="font-display font-bold text-base text-slate-900 dark:text-white">Question Navigator</h3>
+        <p id="exam-progress-label" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/30">
+          <div class="text-[11px] text-emerald-700 dark:text-emerald-300">Answered</div>
+          <div id="counter-answered" class="font-bold text-base text-emerald-700 dark:text-emerald-300">0</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          <div class="text-[11px] text-slate-600 dark:text-slate-300">Unanswered</div>
+          <div id="counter-unanswered" class="font-bold text-base text-slate-800 dark:text-slate-200">0</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/30">
+          <div class="text-[11px] text-amber-700 dark:text-amber-300">Marked</div>
+          <div id="counter-marked" class="font-bold text-base text-amber-700 dark:text-amber-300">0</div>
+        </div>
+      </div>
+
+      <div id="question-nav-grid" class="grid grid-cols-5 gap-2"></div>
+
+      <div class="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-600 inline-block"></span> Answered</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-slate-200 dark:bg-slate-700 inline-block"></span> Unanswered</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-400 inline-block"></span> Marked</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-violet-600 inline-block"></span> Answered &amp; Marked</div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="../js/storage.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/retakes.js"></script>
+  <script src="../js/exam.js"></script>
+</body>
+</html>
