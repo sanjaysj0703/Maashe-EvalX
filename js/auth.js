@@ -808,12 +808,17 @@
 
     if (topbarEl) {
       const cloudState = global.StorageManager.getCloudStatus ? global.StorageManager.getCloudStatus() : { connected: false };
+      const cloudLabel = cloudState.fallbackActive
+        ? 'Supabase Fallback Active'
+        : cloudState.provider === 'supabase'
+          ? 'Cloud Synced (Supabase)'
+          : 'Cloud Synced (Firebase)';
       const adminStatusPill = cloudState.connected
-        ? `<span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/30">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              Cloud Synced
+        ? `<span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${cloudState.fallbackActive ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-200/70 dark:border-amber-500/30' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/30'}">
+              <span class="w-1.5 h-1.5 rounded-full ${cloudState.fallbackActive ? 'bg-amber-500' : 'bg-emerald-500'} animate-pulse"></span>
+              ${cloudLabel}
             </span>`
-        : `<a href="dashboard.html#cloud-sync" title="Configure Firebase Cloud Sync for multi-device access" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-200/70 dark:border-amber-500/30 hover:bg-amber-100 transition">
+        : `<a href="dashboard.html#cloud-sync" title="Configure Cloud Sync (Supabase or Firebase) for multi-device access" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-200/70 dark:border-amber-500/30 hover:bg-amber-100 transition">
               <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
               Local Browser Only
             </a>`;

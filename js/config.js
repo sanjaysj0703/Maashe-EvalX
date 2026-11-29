@@ -36,6 +36,17 @@
       measurementId: 'G-FZ4TPFX180'
     },
 
+    // Supabase (PostgreSQL Free Tier) Configuration — Primary or Automatic Fallback if Firebase fails/hits quota.
+    // Paste your Project URL and Publishable / anon public key from Supabase -> Project Settings -> API Keys.
+    SUPABASE_CONFIG: {
+      url: 'https://yizuxiatmundhqzkprub.supabase.co',
+      anonKey: 'sb_publishable_2Cx4e1pS9ywfWdxcqJVvOA_YM_qVcRJ'
+    },
+
+    // 'auto' = try Firebase first and automatically fall back to Supabase if Firebase fails;
+    // 'supabase' = use Supabase PostgreSQL directly; 'firebase' = Firebase only.
+    CLOUD_MODE: 'supabase',
+
     // SessionStorage Keys
     SESSION_KEYS: {
       ADMIN_SESSION: 'mcq_admin_session',

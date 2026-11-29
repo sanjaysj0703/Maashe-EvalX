@@ -72,14 +72,15 @@ A modern, responsive, **100% static frontend** MCQ Assessment Management Platfor
 Exam Portal/
 ├── index.html
 ├── README.md
+├── supabase_schema.sql    # PostgreSQL JSONB table + RLS policy for Supabase Free Tier
 ├── assets/
 │   └── images/
 │       └── logo.svg
 ├── css/
 │   └── styles.css
 ├── js/
-│   ├── config.js          # App metadata, storage keys, motivational quotes
-│   ├── storage.js         # Centralized LocalStorage CRUD + clean initialization + JSON backup
+│   ├── config.js          # App metadata, storage keys, Firebase + Supabase config & mode
+│   ├── storage.js         # Centralized LocalStorage + Firebase/Supabase Cloud Sync & failover
 │   ├── auth.js            # Admin/Student registration & auth guards, sidebar/topbar, theme, modals, toasts
 │   ├── admin.js           # Admin dashboard KPIs & Chart.js charts
 │   ├── participants.js    # Participant CRUD, sorting, filtering, pagination, export
@@ -125,12 +126,30 @@ The application initializes with an empty workspace ready for live use:
 
 ---
 
-## Multi-Device Cloud Sync Setup (Firebase Firestore for GitHub Pages)
+## Multi-Device Cloud Sync Setup (Supabase Free Tier + Firebase Fallback)
 
-By default, `MAASHE EvalX` runs locally in the browser via `LocalStorage`. To make registrations, assessments, exam submissions, and retake requests sync in real time across all users' devices on GitHub Pages:
+By default, `MAASHE EvalX` supports both **Supabase (PostgreSQL Free Tier)** and **Firebase Firestore**. When `CLOUD_MODE: 'auto'` is active in `js/config.js`, the portal automatically falls back to Supabase if Firebase fails to fetch, times out, or hits its Spark 50k reads/day limit.
 
+### Option A: Supabase (PostgreSQL Free Tier) — Recommended for 100+ Concurrent Participants
+Supabase includes **unlimited API requests** and a **500 MB PostgreSQL database** on the free plan, so 100+ simultaneous students registering and fetching enrollment details will never hit daily read caps.
+
+1. Create a free project at [supabase.com](https://supabase.com/).
+2. Open **SQL Editor → New Query**, paste the contents of `supabase_schema.sql`, and click **Run** (this creates the `public.mcq_documents` JSONB table, lookup indexes, RLS policy, and Realtime publication).
+3. Go to **Project Settings → API** and copy your **Project URL** and **anon public** key into `js/config.js`:
+   ```js
+   SUPABASE_CONFIG: {
+     url: 'https://YOUR_PROJECT_REF.supabase.co',
+     anonKey: 'YOUR_ANON_PUBLIC_KEY'
+   },
+   // Use 'supabase' for direct PostgreSQL (fastest for 100+ simultaneous users),
+   // or 'auto' to try Firebase first and seamlessly fail over to Supabase.
+   CLOUD_MODE: 'supabase',
+   ```
+4. Commit and push `js/config.js` to GitHub. Every student and admin device connects automatically, and the Admin Dashboard topbar displays **Cloud Synced (Supabase)** (or **Supabase Fallback Active** in `auto` mode).
+
+### Option B: Firebase Firestore Setup
 1. Go to [Firebase Console](https://console.firebase.google.com/) and create a free project.
-2. In the left sidebar, open **Build → Firestore Database** → **Create database** (start in test mode or use the rules below).
+2. In the left sidebar, open **Build → Firestore Database** → **Create database**.
 3. Under **Rules**, publish:
    ```
    rules_version = '2';
@@ -143,19 +162,8 @@ By default, `MAASHE EvalX` runs locally in the browser via `LocalStorage`. To ma
    }
    ```
    *(Note: Open rules allow client-only static sites without Firebase Auth to read/write shared collections for classroom/team use. For hardened production security, add Firebase Authentication and user-scoped rules.)*
-4. Open **Project Settings → Your apps → Web (`</>`)**, register an app, and copy the `firebaseConfig` values into `FIREBASE_CONFIG` inside `js/config.js`:
-   ```js
-   FIREBASE_CONFIG: {
-     apiKey: 'YOUR_API_KEY',
-     authDomain: 'YOUR_PROJECT.firebaseapp.com',
-     projectId: 'YOUR_PROJECT_ID',
-     storageBucket: 'YOUR_PROJECT.appspot.com',
-     messagingSenderId: 'YOUR_SENDER_ID',
-     appId: 'YOUR_APP_ID'
-   }
-   ```
-5. Commit and push `js/config.js` to GitHub. Every visitor opening your GitHub Pages URL will automatically connect to the shared Firestore database, and the Admin Dashboard topbar will show **Cloud Synced**.
-6. If you already created assessments locally before connecting Firebase, click **Push Local Data to Cloud** on `admin/dashboard.html`.
+4. Open **Project Settings → Your apps → Web (`</>`)**, register an app, and copy the `firebaseConfig` values into `FIREBASE_CONFIG` inside `js/config.js`.
+5. If you already created assessments locally before connecting cloud sync, click **Push Local Data to Cloud** on `admin/dashboard.html`.
 
 ---
 
