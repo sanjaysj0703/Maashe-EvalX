@@ -17,12 +17,8 @@
     importBackupJSON,
     getCloudStatus,
     pushLocalDataToCloud,
-    saveFirebaseOverride,
-    clearFirebaseOverride,
     saveSupabaseOverride,
     clearSupabaseOverride,
-    saveCloudModeOverride,
-    clearCloudModeOverride,
     evaluateSystemAlerts,
     onReady
   } = global.StorageManager;
@@ -344,30 +340,12 @@
       if (!statusEl) return;
 
       const st = getCloudStatus();
-      const hasOverride = Boolean(
-        localStorage.getItem('mcq_firebase_config_override') ||
-        localStorage.getItem('mcq_supabase_config_override') ||
-        localStorage.getItem('mcq_cloud_mode_override')
-      );
+      const hasOverride = Boolean(localStorage.getItem('mcq_supabase_config_override'));
 
       if (st.connected) {
-        if (st.fallbackActive) {
-          statusEl.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
-          statusEl.textContent = 'Supabase Fallback Active';
-          if (descEl) descEl.textContent = 'Firebase could not connect or hit quota — all students, enrollments, and results are syncing automatically via Supabase PostgreSQL.';
-        } else if (st.provider === 'supabase') {
-          statusEl.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
-          statusEl.textContent = 'Connected (Supabase PostgreSQL)';
-          if (descEl) descEl.textContent = 'Unlimited API requests active! All participants, assessments, results, and retake requests sync live via Supabase PostgreSQL.';
-        } else {
-          statusEl.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
-          statusEl.textContent = st.supabaseConnected ? 'Connected (Firebase + Supabase Standby)' : 'Connected (Firebase Firestore)';
-          if (descEl) {
-            descEl.textContent = st.supabaseConnected
-              ? 'Syncing live via Firebase Firestore with automatic Supabase PostgreSQL failover ready if Firebase fails.'
-              : 'All participants, assessments, questions, results, and retake requests sync in real time via Firebase Firestore. Add Supabase in Setup Cloud Sync for unlimited automatic failover.';
-          }
-        }
+        statusEl.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
+        statusEl.textContent = 'Connected (Supabase PostgreSQL)';
+        if (descEl) descEl.textContent = 'Unlimited API requests active! All participants, assessments, results, and retake requests sync live via Supabase PostgreSQL.';
         pushBtn?.classList.remove('hidden');
         if (hasOverride) discBtn?.classList.remove('hidden');
         else discBtn?.classList.add('hidden');
@@ -377,7 +355,7 @@
         if (descEl) {
           descEl.textContent = st.error
             ? `Cloud sync error: ${st.error}`
-            : 'Currently saving in this browser only. Connect Supabase PostgreSQL or Firebase Firestore so friends on other devices appear here automatically.';
+            : 'Currently saving in this browser only. Connect Supabase PostgreSQL so friends and students sync automatically.';
         }
         pushBtn?.classList.add('hidden');
         if (hasOverride) discBtn?.classList.remove('hidden');
@@ -387,39 +365,15 @@
     renderCloudBanner();
 
     const cloudModal = document.getElementById('cloud-setup-modal');
-    const tabSb = document.getElementById('tab-setup-supabase');
-    const tabFb = document.getElementById('tab-setup-firebase');
-    const panelSb = document.getElementById('panel-setup-supabase');
-    const panelFb = document.getElementById('panel-setup-firebase');
-
-    function setSetupTab(which) {
-      const isSb = which !== 'firebase';
-      panelSb?.classList.toggle('hidden', !isSb);
-      panelFb?.classList.toggle('hidden', isSb);
-      if (tabSb && tabFb) {
-        tabSb.className = isSb
-          ? 'flex-1 py-2 px-3 rounded-lg bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs transition'
-          : 'flex-1 py-2 px-3 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition';
-        tabFb.className = !isSb
-          ? 'flex-1 py-2 px-3 rounded-lg bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs transition'
-          : 'flex-1 py-2 px-3 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition';
-      }
-    }
-    tabSb?.addEventListener('click', () => setSetupTab('supabase'));
-    tabFb?.addEventListener('click', () => setSetupTab('firebase'));
-
     document.getElementById('btn-open-cloud-setup')?.addEventListener('click', () => {
       try {
         const sbRaw = localStorage.getItem('mcq_supabase_config_override');
         const sbCfg = sbRaw ? JSON.parse(sbRaw) : (global.APP_CONFIG?.SUPABASE_CONFIG || {});
         if (sbCfg.url) document.getElementById('sb-url-input').value = sbCfg.url;
         if (sbCfg.anonKey) document.getElementById('sb-anon-input').value = sbCfg.anonKey;
-        const st = getCloudStatus();
-        if (st.mode) document.getElementById('sb-mode-select').value = st.mode === 'firebase' ? 'auto' : st.mode;
       } catch {
         // ignore prefill errors
       }
-      setSetupTab('supabase');
       cloudModal?.classList.remove('hidden');
       cloudModal?.classList.add('flex');
     });
@@ -432,60 +386,27 @@
       e.preventDefault();
       const url = document.getElementById('sb-url-input').value.trim();
       const anonKey = document.getElementById('sb-anon-input').value.trim();
-      const mode = document.getElementById('sb-mode-select').value;
       if (!url.startsWith('https://') || !anonKey) {
-        showToast('Enter a valid https:// Supabase Project URL and Anon Key.', 'error');
+        showToast('Enter a valid https:// Supabase Project URL and Publishable/Anon Key.', 'error');
         return;
       }
       saveSupabaseOverride({ url, anonKey });
-      saveCloudModeOverride(mode);
       showToast('Supabase configuration saved in this browser! Reloading to connect...', 'success');
       setTimeout(() => window.location.reload(), 700);
-    });
-
-    document.getElementById('cloud-setup-form')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const raw = document.getElementById('cloud-config-json').value.trim();
-      try {
-        // Accept JSON or JS object snippet pasted from Firebase console
-        let parsed;
-        try {
-          parsed = JSON.parse(raw);
-        } catch {
-          const normalized = raw
-            .replace(/^\s*(?:const|let|var)\s+\w+\s*=\s*/, '')
-            .replace(/;\s*$/, '')
-            .replace(/([{,]\s*)([A-Za-z0-9_]+)\s*:/g, '$1"$2":')
-            .replace(/'/g, '"');
-          parsed = JSON.parse(normalized);
-        }
-        if (!parsed || !parsed.apiKey || !parsed.projectId) {
-          throw new Error('Config must include apiKey and projectId.');
-        }
-        saveFirebaseOverride(parsed);
-        showToast('Firebase config saved in this browser! Reloading to connect...', 'success');
-        setTimeout(() => window.location.reload(), 700);
-      } catch (err) {
-        showToast(err.message || 'Invalid Firebase config format.', 'error');
-      }
     });
 
     document.getElementById('btn-push-cloud')?.addEventListener('click', async () => {
       try {
         await pushLocalDataToCloud();
-        const st = getCloudStatus();
-        const label = st.provider === 'supabase' ? 'Supabase PostgreSQL' : 'Cloud Database';
-        showToast(`Local workspace data uploaded to ${label}!`, 'success');
+        showToast('Local workspace data uploaded to Supabase PostgreSQL!', 'success');
       } catch (err) {
         showToast(err.message || 'Failed to upload to cloud.', 'error');
       }
     });
 
     document.getElementById('btn-disconnect-cloud')?.addEventListener('click', () => {
-      clearFirebaseOverride();
       clearSupabaseOverride();
-      clearCloudModeOverride();
-      showToast('Browser cloud overrides cleared. Reloading...', 'info');
+      showToast('Browser Supabase override cleared. Reloading...', 'info');
       setTimeout(() => window.location.reload(), 600);
     });
 

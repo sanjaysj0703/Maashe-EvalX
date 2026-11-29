@@ -196,11 +196,26 @@
   <script src="js/storage.js"></script>
   <script src="js/auth.js"></script>
   <script>
-    window.StorageManager.onReady(function () {
-      const { KEYS, getData } = window.StorageManager;
+    window.StorageManager.onReady(async function () {
+      const { KEYS, getData, callRpc } = window.StorageManager;
       const { toggleTheme, getStudentSession, logoutStudent, renderAvatarHtml, escapeHtml } = window.AuthUI;
 
-      function updateStats() {
+      async function updateStats() {
+        if (typeof callRpc === 'function') {
+          try {
+            const stats = await callRpc('get_public_platform_stats');
+            if (stats && typeof stats === 'object') {
+              document.getElementById('stat-users').textContent = stats.totalParticipants ?? 0;
+              document.getElementById('stat-assessments').textContent = stats.totalAssessments ?? 0;
+              document.getElementById('stat-results').textContent = stats.totalResults ?? 0;
+              const qEl = document.getElementById('stat-questions');
+              if (qEl) qEl.textContent = stats.totalQuestions ?? getData(KEYS.QUESTIONS, []).length;
+              return;
+            }
+          } catch {
+            // Fall back to local counts before migration SQL is run
+          }
+        }
         document.getElementById('stat-users').textContent = getData(KEYS.USERS, []).length;
         document.getElementById('stat-assessments').textContent = getData(KEYS.ASSESSMENTS, []).length;
         document.getElementById('stat-questions').textContent = getData(KEYS.QUESTIONS, []).length;

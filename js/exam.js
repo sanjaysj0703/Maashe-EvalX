@@ -12,8 +12,8 @@
 (function (global) {
   'use strict';
 
-  const { KEYS, getData, saveData, generateId, logActivity } = global.StorageManager;
-  const { requireStudentAuth, escapeHtml, showToast, showConfirm, toggleTheme } = global.AuthUI;
+  const { KEYS, getData, saveData, generateId, logActivity, upsertDoc, callRpc } = global.StorageManager;
+  const { requireStudentAuth, matchesStudentId, escapeHtml, showToast, showConfirm, toggleTheme } = global.AuthUI;
 
   let sessionState = null;
   let assessment = null;
@@ -143,66 +143,101 @@
     if (global.lucide) global.lucide.createIcons();
   }
 
-  function evaluateAndSubmit(autoSubmitted = false) {
+  async function evaluateAndSubmit(autoSubmitted = false) {
     if (isSubmitting || !sessionState || sessionState.submitted) return;
     isSubmitting = true;
     if (timerInterval) clearInterval(timerInterval);
 
     const student = global.AuthUI.getStudentSession();
-    let correct = 0;
-    let incorrect = 0;
-    let unanswered = 0;
-    let obtainedMarks = 0;
-    let maxMarks = 0;
-
-    orderedQuestions.forEach((q) => {
-      const qMarks = Number(q.marks || assessment.marksPerQuestion || 1);
-      maxMarks += qMarks;
-      const chosen = sessionState.answers[q.id];
-      if (!chosen) {
-        unanswered++;
-      } else if (chosen === q.correctAnswer) {
-        correct++;
-        obtainedMarks += qMarks;
-      } else {
-        incorrect++;
-        if (assessment.negativeMarking) {
-          obtainedMarks -= Number(assessment.negativeMarks || 0);
-        }
-      }
-    });
-
-    obtainedMarks = Math.round(obtainedMarks * 100) / 100;
-    maxMarks = Math.round(maxMarks * 100) / 100;
-    const rawPct = maxMarks > 0 ? (obtainedMarks / maxMarks) * 100 : 0;
-    const percentage = Math.round(rawPct * 100) / 100;
-    const passed = percentage >= Number(assessment.passingPercentage || 60);
-
     const totalAllowedSec = Number(assessment.duration || 15) * 60;
     const elapsedSec = Math.max(
       1,
       Math.min(totalAllowedSec, Math.round((Date.now() - sessionState.startedAtMs) / 1000))
     );
+    const clientResultId = generateId('RES');
 
-    const resultRecord = {
-      id: generateId('RES'),
-      userId: student.id,
-      userName: student.fullName,
-      userEmail: student.email,
-      assessmentId: assessment.id,
-      assessmentTitle: assessment.title,
-      totalQuestions: orderedQuestions.length,
-      correctAnswers: correct,
-      incorrectAnswers: incorrect,
-      unansweredQuestions: unanswered,
-      obtainedMarks,
-      totalMarks: maxMarks,
-      percentage,
-      passed,
-      timeTakenSeconds: elapsedSec,
-      submittedAt: new Date().toISOString(),
-      answers: { ...sessionState.answers }
-    };
+    let resultRecord = null;
+    if (typeof callRpc === 'function') {
+      try {
+        resultRecord = await callRpc('submit_exam_and_grade', {
+          p_assessment_id: assessment.id,
+          p_answers: sessionState.answers || {},
+          p_time_taken: elapsedSec,
+          p_result_id: clientResultId
+        });
+      } catch (rpcErr) {
+        // Only fall back to client evaluation if RPC is not deployed yet
+        if (!/could not find the function|does not exist|unavailable/i.test(rpcErr?.message || '')) {
+          isSubmitting = false;
+          showToast(rpcErr.message || 'Unable to submit exam. Please try again.', 'error');
+          return;
+        }
+      }
+    }
+
+    if (!resultRecord) {
+      let correct = 0;
+      let incorrect = 0;
+      let unanswered = 0;
+      let obtainedMarks = 0;
+      let maxMarks = 0;
+
+      orderedQuestions.forEach((q) => {
+        const qMarks = Number(q.marks || assessment.marksPerQuestion || 1);
+        maxMarks += qMarks;
+        const chosen = sessionState.answers[q.id];
+        if (!chosen) {
+          unanswered++;
+        } else if (chosen === q.correctAnswer) {
+          correct++;
+          obtainedMarks += qMarks;
+        } else {
+          incorrect++;
+          if (assessment.negativeMarking) {
+            obtainedMarks -= Number(assessment.negativeMarks || 0);
+          }
+        }
+      });
+
+      obtainedMarks = Math.round(obtainedMarks * 100) / 100;
+      maxMarks = Math.round(maxMarks * 100) / 100;
+      const rawPct = maxMarks > 0 ? (obtainedMarks / maxMarks) * 100 : 0;
+      const percentage = Math.round(rawPct * 100) / 100;
+      const passed = percentage >= Number(assessment.passingPercentage || 60);
+
+      resultRecord = {
+        id: clientResultId,
+        userId: student.id,
+        userName: student.fullName,
+        userEmail: student.email,
+        assessmentId: assessment.id,
+        assessmentTitle: assessment.title,
+        totalQuestions: orderedQuestions.length,
+        correctAnswers: correct,
+        incorrectAnswers: incorrect,
+        unansweredQuestions: unanswered,
+        obtainedMarks,
+        totalMarks: maxMarks,
+        percentage,
+        passed,
+        timeTakenSeconds: elapsedSec,
+        submittedAt: new Date().toISOString(),
+        answers: { ...sessionState.answers }
+      };
+
+      if (typeof upsertDoc === 'function') {
+        await upsertDoc(KEYS.RESULTS, resultRecord).catch(() => {});
+      }
+      if (global.RetakeService) {
+        global.RetakeService.markRetakeUsed(student.id, assessment.id);
+      }
+    }
+
+    const cachedResults = getData(KEYS.RESULTS, []);
+    if (!cachedResults.some((r) => r.id === resultRecord.id)) {
+      cachedResults.push(resultRecord);
+      saveData(KEYS.RESULTS, cachedResults);
+    }
 
     // Lock exam session
     sessionState.submitted = true;
@@ -210,25 +245,9 @@
     sessionState.resultId = resultRecord.id;
     persistSession();
 
-    if (typeof global.StorageManager.upsertDoc === 'function') {
-      global.StorageManager.upsertDoc(KEYS.RESULTS, resultRecord).catch(() => {
-        const results = getData(KEYS.RESULTS, []);
-        results.push(resultRecord);
-        saveData(KEYS.RESULTS, results);
-      });
-    } else {
-      const results = getData(KEYS.RESULTS, []);
-      results.push(resultRecord);
-      saveData(KEYS.RESULTS, results);
-    }
-
-    if (global.RetakeService) {
-      global.RetakeService.markRetakeUsed(student.id, assessment.id);
-    }
-
     logActivity(
       'result',
-      `${student.fullName} completed "${assessment.title}" with ${percentage}% (${passed ? 'Pass' : 'Fail'})`,
+      `${student.fullName} completed "${assessment.title}" with ${resultRecord.percentage}% (${resultRecord.passed ? 'Pass' : 'Fail'})`,
       student.fullName
     );
 
@@ -267,7 +286,7 @@
     timerInterval = setInterval(tick, 1000);
   }
 
-  function init() {
+  async function init() {
     const student = requireStudentAuth('login.html');
     if (!student) return;
 
@@ -277,7 +296,7 @@
 
     assessment = getData(KEYS.ASSESSMENTS, []).find((a) => a.id === assessmentId);
     const enrolled = getData(KEYS.ENROLLMENTS, []).some(
-      (e) => e.userId === student.id && e.assessmentId === assessmentId
+      (e) => matchesStudentId(e.userId, student) && e.assessmentId === assessmentId
     );
 
     if (!assessment || !enrolled || assessment.status !== 'Published') {
@@ -286,9 +305,22 @@
       return;
     }
 
-    const bankQuestions = getData(KEYS.QUESTIONS, [])
-      .filter((q) => q.assessmentId === assessment.id)
-      .sort((a, b) => (a.order || 0) - (b.order || 0));
+    let bankQuestions = [];
+    if (typeof callRpc === 'function') {
+      try {
+        const rpcQuestions = await callRpc('get_exam_questions_for_student', { p_assessment_id: assessment.id });
+        if (Array.isArray(rpcQuestions)) {
+          bankQuestions = rpcQuestions;
+        }
+      } catch {
+        // Fallback to local questions when RPC not deployed yet
+      }
+    }
+    if (bankQuestions.length === 0) {
+      bankQuestions = getData(KEYS.QUESTIONS, [])
+        .filter((q) => q.assessmentId === assessment.id)
+        .sort((a, b) => (a.order || 0) - (b.order || 0));
+    }
 
     if (bankQuestions.length === 0) {
       showToast('This assessment has no questions yet.', 'error');
@@ -299,13 +331,13 @@
     // Check existing sessions
     const sessions = getData(KEYS.EXAM_SESSIONS, []);
     let active = sessions.find(
-      (s) => s.userId === student.id && s.assessmentId === assessment.id && !s.submitted
+      (s) => matchesStudentId(s.userId, student) && s.assessmentId === assessment.id && !s.submitted
     );
 
     // If no active unsubmitted session, check if already submitted & require admin retake approval
     if (!active) {
       const priorResult = getData(KEYS.RESULTS, []).find(
-        (r) => r.userId === student.id && r.assessmentId === assessment.id
+        (r) => matchesStudentId(r.userId, student) && r.assessmentId === assessment.id
       );
       if (priorResult) {
         if (!isRetake) {

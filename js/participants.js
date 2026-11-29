@@ -10,12 +10,33 @@
 (function (global) {
   'use strict';
 
-  const { KEYS, getData, saveData, logActivity, generateId, upsertDoc, refreshCollection } = global.StorageManager;
-  const { requireAdminAuth, renderPortalShell, renderAvatarHtml, escapeHtml, formatDate, showToast, showConfirm } = global.AuthUI;
+  const {
+    KEYS,
+    getData,
+    saveData,
+    logActivity,
+    upsertDoc,
+    refreshCollection,
+    adminUpdateProfile,
+    adminDeleteProfile
+  } = global.StorageManager;
+  const {
+    requireAdminAuth,
+    renderPortalShell,
+    renderAvatarHtml,
+    escapeHtml,
+    formatDate,
+    formatLocalDateLong,
+    formatLocalTime,
+    showToast,
+    showConfirm
+  } = global.AuthUI;
   const { exportRecords } = global.ExportService;
 
   const state = {
     search: '',
+    departmentFilter: 'All',
+    methodFilter: 'All',
     statusFilter: 'All',
     attendanceFilter: 'All',
     sortKey: 'registrationDate',
@@ -31,14 +52,22 @@
     const enrollments = getData(KEYS.ENROLLMENTS, []);
 
     return users.map((u) => {
-      const userResults = results.filter((r) => r.userId === u.id);
-      const userEnrollments = enrollments.filter((e) => e.userId === u.id);
+      const matchesUser = (rec) =>
+        rec && (rec.userId === u.id || (u.legacyUserId && rec.userId === u.legacyUserId));
+      const userResults = results.filter(matchesUser);
+      const userEnrollments = enrollments.filter(matchesUser);
       const examsAttended = userResults.length;
       const avgPct = examsAttended
         ? Number((userResults.reduce((s, r) => s + Number(r.percentage || 0), 0) / examsAttended).toFixed(1))
         : 0;
+      const regTimestamp = u.createdAt || u.registrationDate || null;
       return {
         ...u,
+        participantCode: u.participantCode || u.id,
+        department: u.department || 'General',
+        registrationMethod: u.registrationMethod || 'Email & Password',
+        registrationDate: regTimestamp,
+        status: u.status || u.accountStatus || 'Active',
         examsAttended,
         enrolledCount: userEnrollments.length,
         avgPercentage: avgPct,
@@ -47,8 +76,21 @@
     });
   }
 
+  function populateDepartmentFilter(list) {
+    const sel = document.getElementById('department-filter');
+    if (!sel) return;
+    const prev = state.departmentFilter;
+    const depts = Array.from(new Set(list.map((p) => p.department || 'General'))).sort((a, b) => a.localeCompare(b));
+    sel.innerHTML =
+      '<option value="All">Department: All</option>' +
+      depts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+    sel.value = depts.includes(prev) ? prev : 'All';
+    state.departmentFilter = sel.value;
+  }
+
   function getFilteredAndSorted() {
     let list = enrichParticipants();
+    populateDepartmentFilter(list);
     const q = state.search.trim().toLowerCase();
 
     if (q) {
@@ -56,8 +98,17 @@
         (p) =>
           (p.fullName || '').toLowerCase().includes(q) ||
           (p.email || '').toLowerCase().includes(q) ||
+          (p.participantCode || '').toLowerCase().includes(q) ||
           (p.id || '').toLowerCase().includes(q)
       );
+    }
+
+    if (state.departmentFilter !== 'All') {
+      list = list.filter((p) => (p.department || 'General') === state.departmentFilter);
+    }
+
+    if (state.methodFilter !== 'All') {
+      list = list.filter((p) => (p.registrationMethod || 'Email & Password') === state.methodFilter);
     }
 
     if (state.statusFilter !== 'All') {
@@ -121,7 +172,7 @@
     if (pageRows.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="8" class="px-4 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+          <td colspan="11" class="px-4 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
             No participants match your current search or filters.
           </td>
         </tr>
@@ -134,23 +185,28 @@
             ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Active</span>'
             : '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Inactive</span>';
 
+          const isGoogle = (p.registrationMethod || '') === 'Google';
+          const methodBadge = isGoogle
+            ? '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">Google</span>'
+            : '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">Email &amp; Password</span>';
+
           return `
             <tr class="hover:bg-slate-50/90 dark:hover:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800/80">
-              <td class="px-4 py-3.5 text-xs font-mono font-semibold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">${escapeHtml(p.id)}</td>
-              <td class="px-4 py-3.5">
-                <div class="font-semibold text-sm text-slate-900 dark:text-white">${escapeHtml(p.fullName)}</div>
-                <div class="text-xs text-slate-400">${escapeHtml(p.department || 'General')}</div>
-              </td>
-              <td class="px-4 py-3.5 text-sm text-slate-600 dark:text-slate-300">${escapeHtml(p.email)}</td>
-              <td class="px-4 py-3.5 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">${formatDate(p.registrationDate)}</td>
-              <td class="px-4 py-3.5 text-sm font-semibold text-slate-800 dark:text-slate-200 text-center">${p.examsAttended}</td>
-              <td class="px-4 py-3.5 text-sm font-semibold text-slate-800 dark:text-slate-200 text-center">
+              <td class="px-3.5 py-3.5 text-xs font-mono font-semibold text-indigo-600 dark:text-indigo-400 whitespace-nowrap" title="${escapeHtml(p.id)}">${escapeHtml(p.participantCode || p.id)}</td>
+              <td class="px-3.5 py-3.5 font-semibold text-sm text-slate-900 dark:text-white whitespace-nowrap">${escapeHtml(p.fullName)}</td>
+              <td class="px-3.5 py-3.5 text-sm text-slate-600 dark:text-slate-300 whitespace-nowrap">${escapeHtml(p.email)}</td>
+              <td class="px-3.5 py-3.5 text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">${escapeHtml(p.department || 'General')}</td>
+              <td class="px-3.5 py-3.5 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">${formatLocalDateLong(p.registrationDate)}</td>
+              <td class="px-3.5 py-3.5 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">${formatLocalTime(p.registrationDate)}</td>
+              <td class="px-3.5 py-3.5 whitespace-nowrap">${methodBadge}</td>
+              <td class="px-3.5 py-3.5 text-sm font-semibold text-slate-800 dark:text-slate-200 text-center">${p.examsAttended}</td>
+              <td class="px-3.5 py-3.5 text-sm font-semibold text-slate-800 dark:text-slate-200 text-center">
                 <span class="${p.avgPercentage >= 70 ? 'text-emerald-600 dark:text-emerald-400' : p.examsAttended ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}">
                   ${p.examsAttended ? p.avgPercentage + '%' : '—'}
                 </span>
               </td>
-              <td class="px-4 py-3.5 whitespace-nowrap">${statusBadge}</td>
-              <td class="px-4 py-3.5 whitespace-nowrap">
+              <td class="px-3.5 py-3.5 whitespace-nowrap">${statusBadge}</td>
+              <td class="px-3.5 py-3.5 whitespace-nowrap">
                 <div class="flex items-center gap-1.5">
                   <button type="button" data-action="view" data-id="${escapeHtml(p.id)}" title="View Details" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 transition">
                     <i data-lucide="eye" class="w-4 h-4"></i>
@@ -240,10 +296,14 @@
           <div class="mt-0.5 font-semibold text-slate-900 dark:text-white">${escapeHtml(p.department || 'General')}</div>
         </div>
         <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
-          <div class="text-slate-400">Registered</div>
-          <div class="mt-0.5 font-semibold text-slate-900 dark:text-white">${formatDate(p.registrationDate)}</div>
+          <div class="text-slate-400">Registered (Local Time)</div>
+          <div class="mt-0.5 font-semibold text-slate-900 dark:text-white">${formatLocalDateLong(p.registrationDate)} • ${formatLocalTime(p.registrationDate)}</div>
         </div>
-        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 col-span-2">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+          <div class="text-slate-400">Registration Method</div>
+          <div class="mt-0.5 font-semibold text-slate-900 dark:text-white">${escapeHtml(p.registrationMethod || 'Email & Password')}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
           <div class="text-slate-400">Enrolled / Average Score</div>
           <div class="mt-0.5 font-semibold text-slate-900 dark:text-white">${p.enrolledCount} enrolled • ${p.examsAttended ? p.avgPercentage + '%' : 'N/A'}</div>
         </div>
@@ -268,83 +328,69 @@
   }
 
   function openEditModal(id = null) {
-    const users = getData(KEYS.USERS, []);
+    const users = enrichParticipants();
     const user = id ? users.find((u) => u.id === id) : null;
+    if (!user) return;
     const modal = document.getElementById('participant-edit-modal');
-    document.getElementById('edit-modal-title').textContent = user ? `Edit Participant (${user.id})` : 'Add New Participant';
-    document.getElementById('edit-user-id').value = user ? user.id : '';
-    document.getElementById('edit-full-name').value = user ? user.fullName : '';
-    document.getElementById('edit-email').value = user ? user.email : '';
-    document.getElementById('edit-department').value = user ? user.department || 'General' : 'General';
-    document.getElementById('edit-status').value = user ? user.status || 'Active' : 'Active';
-    document.getElementById('edit-password').value = '';
-    document.getElementById('edit-password-hint').textContent = user
-      ? 'Leave blank to keep existing password'
-      : 'Required for new student (min 6 chars)';
+    document.getElementById('edit-modal-title').textContent = `Edit Participant (${user.participantCode || user.id})`;
+    document.getElementById('edit-user-id').value = user.id;
+    document.getElementById('edit-full-name').value = user.fullName || '';
+    document.getElementById('edit-email').value = user.email || '';
+    document.getElementById('edit-department').value = user.department || 'General';
+    document.getElementById('edit-status').value = user.status || 'Active';
+    document.getElementById('edit-reg-timestamp').textContent = `${formatLocalDateLong(user.registrationDate)} • ${formatLocalTime(user.registrationDate)}`;
+    document.getElementById('edit-reg-method').textContent = user.registrationMethod || 'Email & Password';
 
     modal.classList.remove('hidden');
     modal.classList.add('flex');
   }
 
-  function handleSaveParticipant(e) {
+  async function handleSaveParticipant(e) {
     e.preventDefault();
     const id = document.getElementById('edit-user-id').value;
     const fullName = document.getElementById('edit-full-name').value.trim();
-    const email = document.getElementById('edit-email').value.trim().toLowerCase();
     const department = document.getElementById('edit-department').value.trim() || 'General';
     const status = document.getElementById('edit-status').value;
-    const password = document.getElementById('edit-password').value;
 
-    if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      showToast('Please provide a valid name and email address.', 'error');
+    if (!id || !fullName || fullName.length < 2) {
+      showToast('Please provide a valid full name.', 'error');
       return;
     }
 
     const users = getData(KEYS.USERS, []);
-    const duplicate = users.some((u) => u.id !== id && (u.email || '').toLowerCase() === email);
-    if (duplicate) {
-      showToast('Another participant already uses this email.', 'error');
-      return;
-    }
+    const idx = users.findIndex((u) => u.id === id);
+    if (idx === -1) return;
+    const existing = users[idx];
 
-    if (id) {
-      const idx = users.findIndex((u) => u.id === id);
-      if (idx === -1) return;
-      users[idx] = {
-        ...users[idx],
-        fullName,
-        email,
-        department,
-        status,
-        ...(password ? { password } : {})
-      };
-      saveData(KEYS.USERS, users);
-      if (typeof upsertDoc === 'function') upsertDoc(KEYS.USERS, users[idx]).catch(() => {});
-      logActivity('user', `Updated participant ${fullName} (${id})`, 'Admin');
-      showToast('Participant updated.', 'success');
-    } else {
-      if (!password || password.length < 6) {
-        showToast('Password must be at least 6 characters for new participants.', 'error');
-        return;
+    try {
+      if (existing._source === 'profiles' && typeof adminUpdateProfile === 'function') {
+        const updatedProfile = await adminUpdateProfile(id, {
+          fullName,
+          department,
+          accountStatus: status
+        });
+        if (updatedProfile) {
+          users[idx] = { ...existing, ...updatedProfile };
+        }
+      } else {
+        users[idx] = {
+          ...existing,
+          fullName,
+          department,
+          status
+        };
+        if (typeof upsertDoc === 'function') await upsertDoc(KEYS.USERS, users[idx]);
       }
-      const newUser = {
-        id: generateId('STU'),
-        fullName,
-        email,
-        department,
-        status,
-        password,
-        registrationDate: new Date().toISOString()
-      };
-      saveData(KEYS.USERS, [newUser, ...users]);
-      if (typeof upsertDoc === 'function') upsertDoc(KEYS.USERS, newUser).catch(() => {});
-      logActivity('user', `Added participant ${fullName} (${newUser.id})`, 'Admin');
-      showToast('Participant added.', 'success');
-    }
 
-    document.getElementById('participant-edit-modal').classList.add('hidden');
-    document.getElementById('participant-edit-modal').classList.remove('flex');
-    renderTable();
+      saveData(KEYS.USERS, users);
+      logActivity('user', `Updated participant ${fullName} (${existing.participantCode || id})`, 'Admin');
+      showToast('Participant updated in Supabase.', 'success');
+      document.getElementById('participant-edit-modal').classList.add('hidden');
+      document.getElementById('participant-edit-modal').classList.remove('flex');
+      renderTable();
+    } catch (err) {
+      showToast(err.message || 'Failed to update participant.', 'error');
+    }
   }
 
   async function handleDeleteParticipant(id) {
@@ -354,28 +400,37 @@
 
     const ok = await showConfirm({
       title: `Delete ${target.fullName}?`,
-      message: 'This permanently deletes the participant and their enrollments from LocalStorage.',
+      message: 'This permanently deletes the participant profile and their enrollments.',
       confirmText: 'Delete Participant',
       variant: 'danger'
     });
     if (!ok) return;
 
-    saveData(KEYS.USERS, users.filter((u) => u.id !== id));
-    saveData(KEYS.ENROLLMENTS, getData(KEYS.ENROLLMENTS, []).filter((e) => e.userId !== id));
-    saveData(KEYS.EXAM_SESSIONS, getData(KEYS.EXAM_SESSIONS, []).filter((s) => s.userId !== id));
-    logActivity('user', `Deleted participant ${target.fullName} (${id})`, 'Admin');
-    showToast('Participant deleted.', 'success');
-    renderTable();
+    try {
+      if (target._source === 'profiles' && typeof adminDeleteProfile === 'function') {
+        await adminDeleteProfile(id);
+      }
+      saveData(KEYS.USERS, users.filter((u) => u.id !== id));
+      saveData(KEYS.ENROLLMENTS, getData(KEYS.ENROLLMENTS, []).filter((e) => e.userId !== id));
+      saveData(KEYS.EXAM_SESSIONS, getData(KEYS.EXAM_SESSIONS, []).filter((s) => s.userId !== id));
+      logActivity('user', `Deleted participant ${target.fullName} (${target.participantCode || id})`, 'Admin');
+      showToast('Participant deleted.', 'success');
+      renderTable();
+    } catch (err) {
+      showToast(err.message || 'Failed to delete participant.', 'error');
+    }
   }
 
   function handleExport(format) {
     const dataset = state.exportScope === 'all' ? enrichParticipants() : getFilteredAndSorted();
     const columns = [
-      { key: 'id', label: 'Participant ID' },
+      { key: 'participantCode', label: 'Participant ID' },
       { key: 'fullName', label: 'Full Name' },
       { key: 'email', label: 'Email ID' },
       { key: 'department', label: 'Department' },
       { key: 'registrationDateFormatted', label: 'Registration Date' },
+      { key: 'registrationTimeFormatted', label: 'Registration Time' },
+      { key: 'registrationMethod', label: 'Registration Method' },
       { key: 'examsAttended', label: 'Exams Attended' },
       { key: 'avgPercentageFormatted', label: 'Average Percentage' },
       { key: 'status', label: 'Account Status' }
@@ -383,7 +438,10 @@
 
     const rows = dataset.map((p) => ({
       ...p,
-      registrationDateFormatted: formatDate(p.registrationDate),
+      participantCode: p.participantCode || p.id,
+      registrationDateFormatted: formatLocalDateLong(p.registrationDate),
+      registrationTimeFormatted: formatLocalTime(p.registrationDate),
+      registrationMethod: p.registrationMethod || 'Email & Password',
       avgPercentageFormatted: p.examsAttended ? `${p.avgPercentage}%` : 'N/A',
       status: p.status || 'Active'
     }));
@@ -413,6 +471,18 @@
 
     document.getElementById('participant-search')?.addEventListener('input', (e) => {
       state.search = e.target.value;
+      state.page = 1;
+      renderTable();
+    });
+
+    document.getElementById('department-filter')?.addEventListener('change', (e) => {
+      state.departmentFilter = e.target.value;
+      state.page = 1;
+      renderTable();
+    });
+
+    document.getElementById('method-filter')?.addEventListener('change', (e) => {
+      state.methodFilter = e.target.value;
       state.page = 1;
       renderTable();
     });

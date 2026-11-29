@@ -27,12 +27,20 @@
 
       <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-5">
         <!-- Toolbar -->
-        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div class="flex flex-wrap items-center gap-3 flex-1">
-            <div class="relative flex-1 min-w-[220px] max-w-sm">
+        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-2.5 flex-1">
+            <div class="relative flex-1 min-w-[200px] max-w-xs">
               <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-              <input type="text" id="participant-search" placeholder="Search by name, email, or ID..." class="w-full pl-10 pr-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+              <input type="text" id="participant-search" placeholder="Search name, email, or ID..." class="w-full pl-10 pr-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
             </div>
+            <select id="department-filter" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm outline-none">
+              <option value="All">Department: All</option>
+            </select>
+            <select id="method-filter" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm outline-none">
+              <option value="All">Method: All</option>
+              <option value="Google">Google</option>
+              <option value="Email & Password">Email &amp; Password</option>
+            </select>
             <select id="status-filter" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm outline-none">
               <option value="All">Status: All</option>
               <option value="Active">Active</option>
@@ -66,11 +74,11 @@
               </div>
             </div>
 
-            <button type="button" id="btn-refresh-participants" title="Sync Latest Participants from Cloud" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+            <button type="button" id="btn-refresh-participants" title="Sync Latest Participants from Supabase" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
               <i data-lucide="refresh-cw" class="w-4 h-4 text-emerald-600"></i> Sync
             </button>
 
-            <button type="button" id="btn-add-participant" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition">
+            <button type="button" id="btn-add-participant" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition">
               <i data-lucide="user-plus" class="w-4 h-4"></i> Add Participant
             </button>
           </div>
@@ -82,14 +90,17 @@
             <table class="w-full text-left border-collapse data-table">
               <thead>
                 <tr class="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <th class="px-4 py-3.5 cursor-pointer select-none" data-sort-key="id">ID <span class="sort-indicator ml-1">↕</span></th>
-                  <th class="px-4 py-3.5 cursor-pointer select-none" data-sort-key="fullName">Full Name <span class="sort-indicator ml-1">↕</span></th>
-                  <th class="px-4 py-3.5 cursor-pointer select-none" data-sort-key="email">Email ID <span class="sort-indicator ml-1">↕</span></th>
-                  <th class="px-4 py-3.5 cursor-pointer select-none" data-sort-key="registrationDate">Registered <span class="sort-indicator ml-1">↕</span></th>
-                  <th class="px-4 py-3.5 cursor-pointer select-none text-center" data-sort-key="examsAttended">Exams <span class="sort-indicator ml-1">↕</span></th>
-                  <th class="px-4 py-3.5 cursor-pointer select-none text-center" data-sort-key="avgPercentage">Avg % <span class="sort-indicator ml-1">↕</span></th>
-                  <th class="px-4 py-3.5 cursor-pointer select-none" data-sort-key="status">Status <span class="sort-indicator ml-1">↕</span></th>
-                  <th class="px-4 py-3.5">Actions</th>
+                  <th class="px-3.5 py-3.5 cursor-pointer select-none whitespace-nowrap" data-sort-key="participantCode">Participant ID <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-3.5 py-3.5 cursor-pointer select-none whitespace-nowrap" data-sort-key="fullName">Full Name <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-3.5 py-3.5 cursor-pointer select-none whitespace-nowrap" data-sort-key="email">Email ID <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-3.5 py-3.5 cursor-pointer select-none whitespace-nowrap" data-sort-key="department">Department <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-3.5 py-3.5 cursor-pointer select-none whitespace-nowrap" data-sort-key="registrationDate">Registration Date <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-3.5 py-3.5 whitespace-nowrap">Registration Time</th>
+                  <th class="px-3.5 py-3.5 cursor-pointer select-none whitespace-nowrap" data-sort-key="registrationMethod">Registration Method <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-3.5 py-3.5 cursor-pointer select-none text-center whitespace-nowrap" data-sort-key="examsAttended">Exams Attended <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-3.5 py-3.5 cursor-pointer select-none text-center whitespace-nowrap" data-sort-key="avgPercentage">Average % <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-3.5 py-3.5 cursor-pointer select-none whitespace-nowrap" data-sort-key="status">Account Status <span class="sort-indicator ml-1">↕</span></th>
+                  <th class="px-3.5 py-3.5 whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody id="participants-tbody"></tbody>
@@ -133,17 +144,17 @@
       <form id="participant-edit-form" class="mt-4 space-y-3.5">
         <input type="hidden" id="edit-user-id" />
         <div>
-          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Full Name</label>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Full Name *</label>
           <input type="text" id="edit-full-name" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Email ID</label>
-          <input type="email" id="edit-email" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Email ID (Read-Only Authentication Email)</label>
+          <input type="email" id="edit-email" readonly disabled class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 text-slate-500 text-sm outline-none cursor-not-allowed" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Department</label>
-            <input type="text" id="edit-department" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input type="text" id="edit-department" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Account Status</label>
@@ -153,10 +164,15 @@
             </select>
           </div>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Password</label>
-          <input type="password" id="edit-password" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
-          <p id="edit-password-hint" class="text-[11px] text-slate-400 mt-1"></p>
+        <div class="grid grid-cols-2 gap-3 text-xs p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <div>
+            <div class="text-slate-400">Registration Timestamp</div>
+            <div id="edit-reg-timestamp" class="mt-0.5 font-semibold text-slate-700 dark:text-slate-200">—</div>
+          </div>
+          <div>
+            <div class="text-slate-400">Registration Method</div>
+            <div id="edit-reg-method" class="mt-0.5 font-semibold text-slate-700 dark:text-slate-200">—</div>
+          </div>
         </div>
         <div class="pt-2 flex justify-end gap-2.5">
           <button type="button" data-close-modal="participant-edit-modal" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700">Cancel</button>

@@ -103,25 +103,12 @@
     }
   }
 
+  const QUESTION_COUNTS_KEY = 'mcq_question_counts';
+
   function cloneVal(val) {
     if (Array.isArray(val)) return val.map((x) => (x && typeof x === 'object' ? { ...x } : x));
     if (val && typeof val === 'object') return { ...val };
     return val;
-  }
-
-  function getActiveFirebaseConfig() {
-    const cfg = global.APP_CONFIG.FIREBASE_CONFIG;
-    if (cfg && cfg.apiKey && cfg.projectId) return cfg;
-    try {
-      const raw = localStorage.getItem(LOCAL_CLOUD_OVERRIDE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.apiKey && parsed.projectId) return parsed;
-      }
-    } catch {
-      // ignore invalid override
-    }
-    return null;
   }
 
   function normalizeSupabaseUrl(rawUrl) {
@@ -151,35 +138,22 @@
   }
 
   function getCloudMode() {
-    let mode = global.APP_CONFIG.CLOUD_MODE || 'auto';
-    try {
-      const override = localStorage.getItem(LOCAL_CLOUD_MODE_OVERRIDE_KEY);
-      if (override === 'auto' || override === 'supabase' || override === 'firebase') {
-        mode = override;
-      }
-    } catch {
-      // ignore
-    }
-    return mode === 'supabase' || mode === 'firebase' ? mode : 'auto';
+    return 'supabase';
   }
 
   function isCloudConfigured() {
-    const mode = getCloudMode();
-    if (mode === 'supabase') return Boolean(getActiveSupabaseConfig());
-    if (mode === 'firebase') return Boolean(getActiveFirebaseConfig());
-    return Boolean(getActiveFirebaseConfig() || getActiveSupabaseConfig());
+    return Boolean(getActiveSupabaseConfig());
   }
 
   function getCloudStatus() {
-    const mode = getCloudMode();
     return {
       configured: isCloudConfigured(),
       connected: cloudEnabled && cloudReady,
       provider: activeProvider,
-      fallbackActive: activeProvider === 'supabase' && Boolean(getActiveFirebaseConfig()) && mode === 'auto',
-      firebaseConnected: Boolean(cloudDb),
+      fallbackActive: false,
+      firebaseConnected: false,
       supabaseConnected: Boolean(supabaseClient),
-      mode,
+      mode: 'supabase',
       error: cloudError
     };
   }
@@ -414,32 +388,18 @@
       });
     }
 
-    // 4. Cloud Sync Connection & Fallback Alerts
-    if (cloud.fallbackActive) {
-      alerts.push({
-        id: 'alert-cloud-fallback',
-        category: 'cloud',
-        severity: 'warning',
-        title: 'Automatic Failover Active: Using Supabase PostgreSQL',
-        summary: `Firebase Firestore could not be used (${cloud.error || 'connection/quota issue'}). Data is syncing safely through Supabase PostgreSQL.`,
-        currentText: 'Supabase Fallback',
-        solutions: [
-          'Your 100+ participants continue working normally with unlimited API requests on Supabase Free Tier.',
-          'You can switch CLOUD_MODE to "supabase" in js/config.js to connect directly without waiting on Firebase.'
-        ],
-        quickAction: { label: 'Check Dashboard Sync', actionType: 'goDashboard' }
-      });
-    } else if (cloud.configured && !cloud.connected && cloud.error) {
+    // 4. Cloud Sync Connection Alerts
+    if (cloud.configured && !cloud.connected && cloud.error) {
       alerts.push({
         id: 'alert-cloud-error',
         category: 'cloud',
         severity: 'critical',
-        title: 'Cloud Database Sync Disconnected',
-        summary: `Unable to reach cloud database: ${cloud.error}`,
+        title: 'Supabase Cloud Sync Disconnected',
+        summary: `Unable to reach Supabase PostgreSQL: ${cloud.error}`,
         currentText: 'Offline / Error',
         solutions: [
-          'Configure Supabase PostgreSQL (Unlimited Free API Requests) in Dashboard -> Setup Cloud Sync as your primary database or automatic Firebase fallback.',
-          'Or verify internet connectivity and Firestore Rules in Firebase Console.'
+          'Verify internet connectivity and ensure supabase_migration_auth_rls.sql has been executed in Supabase SQL Editor.',
+          'Check SUPABASE_CONFIG URL and Publishable key in js/config.js.'
         ],
         quickAction: { label: 'Check Dashboard Sync', actionType: 'goDashboard' }
       });
@@ -782,10 +742,6 @@
 
   const SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
 
-  function isQuotaError(err) {
-    return Boolean(err && (err.code === 'resource-exhausted' || /quota|resource-exhausted/i.test(err.message || '')));
-  }
-
   async function connectSupabase(sbConfig) {
     if (!sbConfig || !sbConfig.url || !sbConfig.anonKey) return null;
     if (!global.supabase || typeof global.supabase.createClient !== 'function') {
@@ -794,8 +750,150 @@
     if (!global.supabase || typeof global.supabase.createClient !== 'function') {
       throw new Error('Supabase SDK loaded without createClient.');
     }
-    supabaseClient = global.supabase.createClient(sbConfig.url, sbConfig.anonKey);
+    supabaseClient = global.supabase.createClient(sbConfig.url, sbConfig.anonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
+    });
     return supabaseClient;
+  }
+
+  async function getSupabaseClient() {
+    await ensureConnectedForAction();
+    return supabaseClient;
+  }
+
+  async function callRpc(fnName, params = {}) {
+    await ensureConnectedForAction();
+    if (!supabaseClient || typeof supabaseClient.rpc !== 'function') {
+      throw new Error('Supabase RPC client is unavailable.');
+    }
+    const { data, error } = await supabaseClient.rpc(fnName, params);
+    if (error) throw new Error(error.message || `RPC ${fnName} failed`);
+    return data;
+  }
+
+  function mapProfileToUser(row) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      participantCode: row.participant_code || row.id,
+      fullName: row.full_name || '',
+      email: (row.email || '').toLowerCase(),
+      department: row.department || 'General',
+      avatar: row.avatar_data || row.avatar_url || '',
+      avatarUrl: row.avatar_url || '',
+      registrationMethod: row.registration_method || 'Email & Password',
+      createdAt: row.created_at,
+      registrationDate: row.created_at,
+      updatedAt: row.updated_at,
+      status: row.account_status || 'Active',
+      accountStatus: row.account_status || 'Active',
+      role: row.role || 'student',
+      legacyUserId: row.legacy_user_id || null,
+      phone: row.phone || '',
+      dob: row.dob || '',
+      gender: row.gender || '',
+      institution: row.institution || '',
+      location: row.location || '',
+      bio: row.bio || '',
+      _source: 'profiles'
+    };
+  }
+
+  async function fetchMyProfile(userId) {
+    if (!supabaseClient || !userId) return null;
+    try {
+      const { data, error } = await supabaseClient
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .limit(1);
+      if (error || !Array.isArray(data) || data.length === 0) return null;
+      return data[0];
+    } catch {
+      return null;
+    }
+  }
+
+  async function fetchAllProfiles() {
+    if (!supabaseClient) return [];
+    const { data, error } = await supabaseClient
+      .from('profiles')
+      .select('*')
+      .eq('role', 'student')
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(error.message || 'Failed to load profiles');
+    return (data || []).map(mapProfileToUser);
+  }
+
+  function mergeProfilesAndLegacyUsers(profileUsers, legacyUsers) {
+    const map = new Map();
+    const legacyLinkedIds = new Set();
+    const profileEmails = new Set();
+
+    (profileUsers || []).forEach((p) => {
+      if (!p || !p.id) return;
+      map.set(String(p.id), p);
+      if (p.legacyUserId) legacyLinkedIds.add(String(p.legacyUserId));
+      if (p.email) profileEmails.add(String(p.email).toLowerCase());
+    });
+
+    (legacyUsers || []).forEach((u) => {
+      if (!u || !u.id) return;
+      const uEmail = (u.email || '').toLowerCase();
+      if (legacyLinkedIds.has(String(u.id)) || (uEmail && profileEmails.has(uEmail))) return;
+      map.set(String(u.id), {
+        ...u,
+        participantCode: u.participantCode || u.id,
+        registrationMethod: u.registrationMethod || 'Email & Password',
+        createdAt: u.createdAt || u.registrationDate || null,
+        status: u.status || 'Active',
+        _source: 'legacy'
+      });
+    });
+
+    return Array.from(map.values()).sort(
+      (a, b) => new Date(b.createdAt || b.registrationDate || 0) - new Date(a.createdAt || a.registrationDate || 0)
+    );
+  }
+
+  async function adminUpdateProfile(profileId, patch) {
+    await ensureConnectedForAction();
+    if (!supabaseClient) throw new Error('Supabase client not initialized.');
+    const updatePayload = {};
+    if (patch.fullName !== undefined) updatePayload.full_name = String(patch.fullName).trim();
+    if (patch.department !== undefined) updatePayload.department = String(patch.department).trim() || 'General';
+    if (patch.accountStatus !== undefined || patch.status !== undefined) {
+      updatePayload.account_status = patch.accountStatus || patch.status;
+    }
+    const { data, error } = await supabaseClient
+      .from('profiles')
+      .update(updatePayload)
+      .eq('id', profileId)
+      .select('*')
+      .limit(1);
+    if (error) throw new Error(error.message || 'Failed to update participant profile');
+    return data && data[0] ? mapProfileToUser(data[0]) : null;
+  }
+
+  async function adminDeleteProfile(profileId) {
+    await ensureConnectedForAction();
+    if (!supabaseClient) throw new Error('Supabase client not initialized.');
+    const { error } = await supabaseClient
+      .from('profiles')
+      .delete()
+      .eq('id', profileId);
+    if (error) throw new Error(error.message || 'Failed to delete participant profile');
+  }
+
+  function getQuestionCountForAssessment(assessmentId) {
+    const localCount = getData(KEYS.QUESTIONS, []).filter((q) => q.assessmentId === assessmentId).length;
+    if (localCount > 0) return localCount;
+    const cachedMap = getData(QUESTION_COUNTS_KEY, {});
+    return Number(cachedMap && cachedMap[assessmentId]) || 0;
   }
 
   async function sbGetAll(key) {
@@ -922,359 +1020,173 @@
             }
           }
         )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'profiles' },
+          async () => {
+            if (activeProvider !== 'supabase') return;
+            try {
+              await refreshCollection(KEYS.USERS);
+              if (typeof global.dispatchEvent === 'function') {
+                global.dispatchEvent(new CustomEvent('cloudsync', { detail: { key: KEYS.USERS } }));
+              }
+            } catch {
+              // ignore non-admin realtime profile errors
+            }
+          }
+        )
         .subscribe();
     } catch (err) {
       console.warn('Supabase realtime channel unavailable:', err);
     }
   }
 
-  function mirrorToSupabase(fn) {
-    if (activeProvider === 'firebase' && supabaseClient) {
-      Promise.resolve().then(fn).catch(() => {});
-    }
-  }
-
-  async function failoverToSupabase(fbErr) {
-    if (fbErr && isQuotaError(fbErr)) {
-      recordCloudUsage({ error: fbErr.message || 'Firestore quota exhausted' });
-    }
-    if (getCloudMode() !== 'auto') return false;
-    const sbConfig = getActiveSupabaseConfig();
-    if (!supabaseClient && !sbConfig) return false;
-    try {
-      if (!supabaseClient && sbConfig) {
-        await connectSupabase(sbConfig);
-      }
-      if (!supabaseClient) return false;
-      activeProvider = 'supabase';
-      cloudEnabled = true;
-      cloudReady = true;
-      cloudError = `Firebase fallback active (${fbErr?.message || 'Firestore unavailable'})`;
-      subscribeSupabaseRealtime();
-      if (typeof global.dispatchEvent === 'function') {
-        global.dispatchEvent(new CustomEvent('cloudsync', { detail: { provider: 'supabase', fallback: true } }));
-      }
-      return true;
-    } catch (sbErr) {
-      console.error('Supabase failover failed:', sbErr);
-      return false;
-    }
-  }
-
   async function writeDocToCloud(key, item) {
-    const idStr = String(item.id);
-    if (activeProvider === 'supabase') {
+    if (activeProvider === 'supabase' && supabaseClient) {
       return sbUpsert(key, item);
-    }
-    if (activeProvider === 'firebase' && cloudDb) {
-      recordCloudUsage({ writes: 1 });
-      try {
-        await cloudDb.collection(key).doc(idStr).set(item);
-        mirrorToSupabase(() => sbUpsert(key, item));
-        return item;
-      } catch (err) {
-        if (await failoverToSupabase(err)) {
-          return sbUpsert(key, item);
-        }
-        throw err;
-      }
     }
     return item;
   }
 
   async function deleteDocFromCloud(key, oldId) {
-    const idStr = String(oldId);
-    if (activeProvider === 'supabase') {
-      return sbDelete(key, idStr);
-    }
-    if (activeProvider === 'firebase' && cloudDb) {
-      recordCloudUsage({ writes: 1 });
-      try {
-        await cloudDb.collection(key).doc(idStr).delete();
-        mirrorToSupabase(() => sbDelete(key, idStr));
-        return;
-      } catch (err) {
-        if (await failoverToSupabase(err)) {
-          return sbDelete(key, idStr);
-        }
-        throw err;
-      }
+    if (activeProvider === 'supabase' && supabaseClient) {
+      return sbDelete(key, String(oldId));
     }
   }
 
   async function writeActivitiesToCloud(activities) {
-    const trimmed = (activities || []).slice(0, 40);
-    if (activeProvider === 'supabase') {
-      return sbSaveActivities(trimmed);
-    }
-    if (activeProvider === 'firebase' && cloudDb) {
-      recordCloudUsage({ writes: 1 });
-      try {
-        await cloudDb.collection('mcq_meta').doc('activities').set({ items: trimmed });
-        mirrorToSupabase(() => sbSaveActivities(trimmed));
-        return;
-      } catch (err) {
-        if (await failoverToSupabase(err)) {
-          return sbSaveActivities(trimmed);
-        }
-        throw err;
-      }
+    if (activeProvider === 'supabase' && supabaseClient) {
+      return sbSaveActivities((activities || []).slice(0, 40));
     }
   }
 
-  async function hydrateFromProvider(provider) {
+  async function hydrateFromProvider() {
+    if (!supabaseClient) return;
+
+    let session = null;
+    let myProfile = null;
+    if (supabaseClient.auth && typeof supabaseClient.auth.getSession === 'function') {
+      try {
+        const res = await supabaseClient.auth.getSession();
+        session = res && res.data ? res.data.session : null;
+        if (session && session.user) {
+          myProfile = await fetchMyProfile(session.user.id);
+        }
+      } catch {
+        // ignore auth check errors in unmigrated/mock contexts
+      }
+    }
+
+    const isAdmin = Boolean(myProfile && myProfile.role === 'admin');
+
     await Promise.all(
       CLOUD_ARRAY_KEYS.map(async (key) => {
-        let cloudItems;
-        if (provider === 'supabase') {
-          cloudItems = await sbGetAll(key);
-        } else {
-          const snap = await cloudDb.collection(key).get();
-          recordCloudUsage({ reads: Math.max(1, snap.size) });
-          cloudItems = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+        // Under strict RLS, non-admins cannot read raw mcq_questions, mcq_users, or mcq_admin
+        if (!isAdmin && session && (key === KEYS.QUESTIONS || key === KEYS.USERS || key === KEYS.ADMIN)) {
+          return;
         }
-
-        if (cloudItems.length > 0) {
-          applyCloudSnapshot(key, cloudItems);
-        } else {
-          const localItems = getData(key, []);
-          if (Array.isArray(localItems) && localItems.length > 0) {
-            if (provider === 'supabase') {
-              await sbUpsertMany(key, localItems);
-            } else {
-              recordCloudUsage({ writes: localItems.length });
-              await Promise.all(
-                localItems
-                  .filter((item) => item && item.id)
-                  .map((item) => cloudDb.collection(key).doc(String(item.id)).set(item))
-              );
-            }
-            memorySnapshots[key] = localItems.map((i) => ({ ...i }));
+        try {
+          const cloudItems = await sbGetAll(key);
+          if (cloudItems.length > 0) {
+            applyCloudSnapshot(key, cloudItems);
           } else {
-            applyCloudSnapshot(key, []);
+            const localItems = getData(key, []);
+            if (Array.isArray(localItems) && localItems.length > 0 && isAdmin) {
+              await sbUpsertMany(key, localItems);
+              memorySnapshots[key] = localItems.map((i) => ({ ...i }));
+            } else if (!session || isAdmin) {
+              applyCloudSnapshot(key, []);
+            }
           }
+        } catch {
+          // Skip RLS-restricted collections gracefully without aborting hydration
         }
       })
     );
 
-    if (provider === 'supabase') {
+    if (isAdmin) {
+      try {
+        const profileUsers = await fetchAllProfiles();
+        const legacyUsers = getData(KEYS.USERS, []);
+        const mergedUsers = mergeProfilesAndLegacyUsers(profileUsers, legacyUsers);
+        memorySnapshots[KEYS.USERS] = mergedUsers.map((i) => ({ ...i }));
+        saveLocalOnly(KEYS.USERS, mergedUsers);
+      } catch {
+        // profiles table may not exist yet before migration SQL is run
+      }
+    } else if (myProfile) {
+      const selfUser = mapProfileToUser(myProfile);
+      saveLocalOnly(KEYS.USERS, [selfUser]);
+      memorySnapshots[KEYS.USERS] = [{ ...selfUser }];
+    }
+
+    if (session && typeof supabaseClient.rpc === 'function') {
+      try {
+        const { data: qCounts, error: qErr } = await supabaseClient.rpc('get_question_counts_by_assessment');
+        if (!qErr && Array.isArray(qCounts)) {
+          const map = {};
+          qCounts.forEach((row) => {
+            if (row && row.assessment_id) map[row.assessment_id] = Number(row.question_count) || 0;
+          });
+          saveLocalOnly(QUESTION_COUNTS_KEY, map);
+        }
+      } catch {
+        // RPC optional prior to SQL migration
+      }
+    }
+
+    try {
       const items = await sbGetActivities();
       if (Array.isArray(items)) {
         const settings = getData(KEYS.SETTINGS, DEFAULT_SETTINGS);
         memorySnapshots.activitiesJson = JSON.stringify(items);
         saveLocalOnly(KEYS.SETTINGS, { ...settings, activities: items });
-      } else {
-        const localSettings = getData(KEYS.SETTINGS, DEFAULT_SETTINGS);
-        if (Array.isArray(localSettings.activities) && localSettings.activities.length > 0) {
-          memorySnapshots.activitiesJson = JSON.stringify(localSettings.activities);
-          await sbSaveActivities(localSettings.activities);
-        }
       }
-    } else {
-      const actDoc = await cloudDb.collection('mcq_meta').doc('activities').get();
-      recordCloudUsage({ reads: 1 });
-      if (actDoc.exists && Array.isArray(actDoc.data().items)) {
-        const settings = getData(KEYS.SETTINGS, DEFAULT_SETTINGS);
-        const items = actDoc.data().items;
-        memorySnapshots.activitiesJson = JSON.stringify(items);
-        saveLocalOnly(KEYS.SETTINGS, { ...settings, activities: items });
-      } else {
-        const localSettings = getData(KEYS.SETTINGS, DEFAULT_SETTINGS);
-        if (Array.isArray(localSettings.activities) && localSettings.activities.length > 0) {
-          recordCloudUsage({ writes: 1 });
-          memorySnapshots.activitiesJson = JSON.stringify(localSettings.activities);
-          await cloudDb.collection('mcq_meta').doc('activities').set({ items: localSettings.activities.slice(0, 40) });
-        }
-      }
+      activitiesHydrated = true;
+    } catch {
+      activitiesHydrated = isAdmin;
     }
-    activitiesHydrated = true;
   }
 
   function isFastAuthPage() {
     try {
       const p = (global.location && global.location.pathname ? global.location.pathname : '').toLowerCase();
-      return /\/(?:student|admin)\/(?:login|register)\.html$/.test(p);
+      return /\/(?:student|admin)\/(?:login|register)\.html$/.test(p) || /\/reset-password\.html$/.test(p);
     } catch {
       return false;
     }
   }
 
-  function subscribeFirebaseRealtime() {
-    if (!cloudDb) return;
-    CLOUD_ARRAY_KEYS.forEach((key) => {
-      const unsub = cloudDb.collection(key).onSnapshot((snap) => {
-        if (activeProvider !== 'firebase') return;
-        if (snap.metadata && snap.metadata.hasPendingWrites) return;
-        const changeCount = typeof snap.docChanges === 'function' ? snap.docChanges().length : 0;
-        if (changeCount > 0) recordCloudUsage({ reads: changeCount });
-        const nextItems = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-        const prevJson = JSON.stringify(memorySnapshots[key] || []);
-        const nextJson = JSON.stringify(nextItems);
-        if (prevJson !== nextJson) {
-          applyCloudSnapshot(key, nextItems);
-          if (typeof global.dispatchEvent === 'function') {
-            global.dispatchEvent(new CustomEvent('cloudsync', { detail: { key } }));
-          }
-        }
-      });
-      unsubscribers.push(unsub);
-    });
-
-    const unsubAct = cloudDb.collection('mcq_meta').doc('activities').onSnapshot((doc) => {
-      if (activeProvider !== 'firebase') return;
-      if (!doc.exists || (doc.metadata && doc.metadata.hasPendingWrites)) return;
-      const items = doc.data().items;
-      if (!Array.isArray(items)) return;
-      const nextJson = JSON.stringify(items);
-      if (memorySnapshots.activitiesJson !== nextJson) {
-        memorySnapshots.activitiesJson = nextJson;
-        const settings = getData(KEYS.SETTINGS, DEFAULT_SETTINGS);
-        saveLocalOnly(KEYS.SETTINGS, { ...settings, activities: items });
-        if (typeof global.dispatchEvent === 'function') {
-          global.dispatchEvent(new CustomEvent('cloudsync', { detail: { key: KEYS.SETTINGS } }));
-        }
-      }
-    });
-    unsubscribers.push(unsubAct);
-  }
-
   async function initCloudSync() {
-    const mode = getCloudMode();
-    const fbConfig = getActiveFirebaseConfig();
     const sbConfig = getActiveSupabaseConfig();
     const skipFullHydrate = isFastAuthPage();
 
-    if (
-      (mode === 'firebase' && !fbConfig) ||
-      (mode === 'supabase' && !sbConfig) ||
-      (mode === 'auto' && !fbConfig && !sbConfig)
-    ) {
+    if (!sbConfig) {
       cloudEnabled = false;
       activeProvider = null;
       cloudReady = true;
       return false;
     }
 
-    // Prepare Supabase in advance when enabled for direct use or automatic fallback
-    if (sbConfig && mode !== 'firebase') {
-      try {
-        await connectSupabase(sbConfig);
-      } catch (sbInitErr) {
-        console.warn('Supabase initialization warning:', sbInitErr);
-        if (mode === 'supabase') {
-          cloudError = sbInitErr.message || 'Supabase connection failed.';
-          cloudEnabled = false;
-          activeProvider = null;
-          cloudReady = true;
-          return false;
-        }
+    try {
+      await connectSupabase(sbConfig);
+      activeProvider = 'supabase';
+      cloudEnabled = true;
+      if (!skipFullHydrate) {
+        await hydrateFromProvider();
+        subscribeSupabaseRealtime();
       }
+      cloudReady = true;
+      cloudError = null;
+      return true;
+    } catch (err) {
+      console.error('Supabase Cloud Sync initialization failed:', err);
+      cloudError = err.message || 'Supabase connection failed.';
+      cloudEnabled = false;
+      activeProvider = null;
+      cloudReady = true;
+      return false;
     }
-
-    // Mode 1: Direct Supabase PostgreSQL
-    if (mode === 'supabase') {
-      try {
-        activeProvider = 'supabase';
-        cloudEnabled = true;
-        if (!skipFullHydrate) {
-          await hydrateFromProvider('supabase');
-          subscribeSupabaseRealtime();
-        }
-        cloudReady = true;
-        cloudError = null;
-        return true;
-      } catch (err) {
-        console.error('Supabase Cloud Sync initialization failed:', err);
-        cloudError = err.message || 'Supabase connection failed.';
-        cloudEnabled = false;
-        activeProvider = null;
-        cloudReady = true;
-        return false;
-      }
-    }
-
-    // Mode 2: Try Firebase first (or fallback to Supabase if configured in 'auto' mode)
-    if (fbConfig) {
-      try {
-        if (!global.firebase || !global.firebase.firestore) {
-          await loadExternalScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
-          await loadExternalScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js');
-        }
-
-        const app = global.firebase.apps && global.firebase.apps.length
-          ? global.firebase.apps[0]
-          : global.firebase.initializeApp(fbConfig);
-
-        cloudDb = app.firestore();
-        try {
-          cloudDb.settings({ experimentalAutoDetectLongPolling: true });
-        } catch {
-          // ignore if settings already applied
-        }
-
-        activeProvider = 'firebase';
-        cloudEnabled = true;
-        if (!skipFullHydrate) {
-          await hydrateFromProvider('firebase');
-          subscribeFirebaseRealtime();
-          if (supabaseClient) subscribeSupabaseRealtime();
-        }
-
-        cloudReady = true;
-        cloudError = null;
-        return true;
-      } catch (fbErr) {
-        console.error('Firebase Cloud Sync initialization failed:', fbErr);
-        cloudDb = null;
-
-        if (mode === 'auto' && supabaseClient) {
-          try {
-            activeProvider = 'supabase';
-            cloudEnabled = true;
-            if (!skipFullHydrate) {
-              await hydrateFromProvider('supabase');
-              subscribeSupabaseRealtime();
-            }
-            cloudError = `Firebase fallback active (${fbErr.message || 'Firestore unavailable'})`;
-            cloudReady = true;
-            return true;
-          } catch (sbErr) {
-            console.error('Supabase fallback hydration failed:', sbErr);
-            cloudError = `Firebase: ${fbErr.message}; Supabase fallback: ${sbErr.message}`;
-          }
-        } else {
-          cloudError = fbErr.message || 'Cloud connection failed.';
-        }
-
-        cloudEnabled = false;
-        activeProvider = null;
-        cloudReady = true;
-        return false;
-      }
-    }
-
-    // Mode 3: 'auto' with only Supabase configured
-    if (supabaseClient) {
-      try {
-        activeProvider = 'supabase';
-        cloudEnabled = true;
-        if (!skipFullHydrate) {
-          await hydrateFromProvider('supabase');
-          subscribeSupabaseRealtime();
-        }
-        cloudReady = true;
-        cloudError = null;
-        return true;
-      } catch (err) {
-        console.error('Supabase Cloud Sync initialization failed:', err);
-        cloudError = err.message || 'Supabase connection failed.';
-      }
-    }
-
-    cloudEnabled = false;
-    activeProvider = null;
-    cloudReady = true;
-    return false;
   }
 
   function ensureReady() {
@@ -1291,14 +1203,13 @@
       await readyPromise;
     }
     if (isCloudConfigured() && (!cloudEnabled || !activeProvider)) {
-      throw new Error(cloudError || 'Unable to connect to cloud database. Please check your internet connection and try again.');
+      throw new Error(cloudError || 'Unable to connect to Supabase. Please check your internet connection and try again.');
     }
     return Boolean(cloudEnabled && activeProvider);
   }
 
   /**
-   * Atomically upsert a single document to the active cloud DB (Firebase or Supabase fallback) + LocalStorage.
-   * Awaits server acknowledgement so concurrent registrations never silently drop.
+   * Atomically upsert a single document to Supabase PostgreSQL + merge into LocalStorage.
    */
   async function upsertDoc(key, docObj) {
     if (!docObj || !docObj.id) {
@@ -1313,38 +1224,18 @@
       }
       mergeDocsIntoLocal(key, [docObj]);
       return docObj;
-    } catch (err) {
-      if (isQuotaError(err)) {
-        recordCloudUsage({ error: err.message || 'Firestore write quota exhausted' });
-      }
-      throw err;
     } finally {
       markDocPending(key, idStr, false);
     }
   }
 
   /**
-   * Live query by field (queries Firestore or Supabase directly when connected and merges into LocalStorage).
+   * Live query by field directly against Supabase and merge into LocalStorage.
    */
   async function queryByField(key, field, value) {
     const connected = await ensureConnectedForAction();
     if (connected) {
-      let docs;
-      if (activeProvider === 'supabase') {
-        docs = await sbQueryByField(key, field, value);
-      } else {
-        try {
-          const snap = await cloudDb.collection(key).where(field, '==', value).get();
-          recordCloudUsage({ reads: Math.max(1, snap.size) });
-          docs = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-        } catch (err) {
-          if (await failoverToSupabase(err)) {
-            docs = await sbQueryByField(key, field, value);
-          } else {
-            throw err;
-          }
-        }
-      }
+      const docs = await sbQueryByField(key, field, value);
       if (docs.length > 0) {
         mergeDocsIntoLocal(key, docs);
       }
@@ -1355,25 +1246,31 @@
   }
 
   /**
-   * Force-refresh a collection from the active cloud DB into LocalStorage.
+   * Force-refresh a collection (and profiles for Admin USERS) from Supabase into LocalStorage.
    */
   async function refreshCollection(key) {
     const connected = await ensureConnectedForAction();
     if (!connected) return getData(key, []);
-    let items;
-    if (activeProvider === 'supabase') {
+    let items = [];
+    try {
       items = await sbGetAll(key);
-    } else {
+    } catch {
+      items = getData(key, []);
+    }
+    if (key === KEYS.USERS && supabaseClient && supabaseClient.auth && typeof supabaseClient.auth.getSession === 'function') {
       try {
-        const snap = await cloudDb.collection(key).get();
-        recordCloudUsage({ reads: Math.max(1, snap.size) });
-        items = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-      } catch (err) {
-        if (await failoverToSupabase(err)) {
-          items = await sbGetAll(key);
-        } else {
-          throw err;
+        const res = await supabaseClient.auth.getSession();
+        const uid = res?.data?.session?.user?.id;
+        const me = uid ? await fetchMyProfile(uid) : null;
+        if (me && me.role === 'admin') {
+          const profiles = await fetchAllProfiles();
+          const merged = mergeProfilesAndLegacyUsers(profiles, items);
+          memorySnapshots[KEYS.USERS] = merged.map((i) => ({ ...i }));
+          saveLocalOnly(KEYS.USERS, merged);
+          return merged;
         }
+      } catch {
+        // fallback to legacy mcq_users if profiles table not migrated yet
       }
     }
     applyCloudSnapshot(key, items);
@@ -1395,28 +1292,11 @@
   async function pushLocalDataToCloud() {
     await ensureReady();
     if (!cloudEnabled || !activeProvider) {
-      throw new Error('Cloud Sync is not connected yet.');
+      throw new Error('Supabase Cloud Sync is not connected yet.');
     }
     for (const key of CLOUD_ARRAY_KEYS) {
       const items = getData(key, []);
-      if (activeProvider === 'supabase') {
-        await sbUpsertMany(key, items);
-      } else {
-        try {
-          for (const item of items) {
-            if (item && item.id) {
-              await cloudDb.collection(key).doc(String(item.id)).set(item);
-            }
-          }
-          if (supabaseClient) await sbUpsertMany(key, items);
-        } catch (err) {
-          if (await failoverToSupabase(err)) {
-            await sbUpsertMany(key, items);
-          } else {
-            throw err;
-          }
-        }
-      }
+      await sbUpsertMany(key, items);
       memorySnapshots[key] = items.map((i) => ({ ...i }));
     }
     const settings = getData(KEYS.SETTINGS, DEFAULT_SETTINGS);
@@ -1426,17 +1306,9 @@
     return true;
   }
 
-  function saveFirebaseOverride(configObj) {
-    localStorage.setItem(LOCAL_CLOUD_OVERRIDE_KEY, JSON.stringify(configObj));
-  }
-
-  function clearFirebaseOverride() {
-    localStorage.removeItem(LOCAL_CLOUD_OVERRIDE_KEY);
-  }
-
   function saveSupabaseOverride(configObj) {
     localStorage.setItem(LOCAL_SUPABASE_OVERRIDE_KEY, JSON.stringify({
-      url: String(configObj.url || '').trim(),
+      url: normalizeSupabaseUrl(configObj.url || ''),
       anonKey: String(configObj.anonKey || '').trim()
     }));
   }
@@ -1445,17 +1317,8 @@
     localStorage.removeItem(LOCAL_SUPABASE_OVERRIDE_KEY);
   }
 
-  function saveCloudModeOverride(mode) {
-    if (mode === 'auto' || mode === 'supabase' || mode === 'firebase') {
-      localStorage.setItem(LOCAL_CLOUD_MODE_OVERRIDE_KEY, mode);
-    } else {
-      localStorage.removeItem(LOCAL_CLOUD_MODE_OVERRIDE_KEY);
-    }
-  }
-
-  function clearCloudModeOverride() {
-    localStorage.removeItem(LOCAL_CLOUD_MODE_OVERRIDE_KEY);
-  }
+  function saveCloudModeOverride() {}
+  function clearCloudModeOverride() {}
 
   global.StorageManager = {
     KEYS,
@@ -1473,6 +1336,15 @@
     importBackupJSON,
     isCloudConfigured,
     getCloudStatus,
+    getSupabaseClient,
+    callRpc,
+    fetchMyProfile,
+    fetchAllProfiles,
+    mergeProfilesAndLegacyUsers,
+    mapProfileToUser,
+    adminUpdateProfile,
+    adminDeleteProfile,
+    getQuestionCountForAssessment,
     ensureReady,
     onReady,
     flushCloudWrites,
@@ -1480,8 +1352,6 @@
     queryByField,
     refreshCollection,
     pushLocalDataToCloud,
-    saveFirebaseOverride,
-    clearFirebaseOverride,
     saveSupabaseOverride,
     clearSupabaseOverride,
     saveCloudModeOverride,

@@ -11,11 +11,12 @@
 (function (global) {
   'use strict';
 
-  const { KEYS, getData, saveData } = global.StorageManager;
+  const { KEYS, getData, saveData, callRpc } = global.StorageManager;
   const {
     requireAdminAuth,
     requireStudentAuth,
     renderPortalShell,
+    matchesStudentId,
     escapeHtml,
     formatDateTime,
     formatDuration,
@@ -214,7 +215,7 @@
   /* ==========================================================
    * STUDENT RESULT PAGE (student/result.html)
    * ========================================================== */
-  function initStudentResult() {
+  async function initStudentResult() {
     const root = document.getElementById('student-result-root');
     if (!root) return;
 
@@ -233,9 +234,9 @@
     const resultId = params.get('resultId');
     const results = getData(KEYS.RESULTS, []);
     const result = resultId
-      ? results.find((r) => r.id === resultId && r.userId === student.id)
+      ? results.find((r) => r.id === resultId && matchesStudentId(r.userId, student))
       : results
-          .filter((r) => r.userId === student.id)
+          .filter((r) => matchesStudentId(r.userId, student))
           .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))[0];
 
     if (!result) {
@@ -250,9 +251,18 @@
     }
 
     const assessment = getData(KEYS.ASSESSMENTS, []).find((a) => a.id === result.assessmentId);
-    const questions = getData(KEYS.QUESTIONS, [])
+    let questions = getData(KEYS.QUESTIONS, [])
       .filter((q) => q.assessmentId === result.assessmentId)
       .sort((a, b) => (a.order || 0) - (b.order || 0));
+
+    if (questions.length === 0 && typeof callRpc === 'function') {
+      try {
+        const reviewQs = await callRpc('get_review_questions_for_result', { p_result_id: result.id });
+        if (Array.isArray(reviewQs)) questions = reviewQs;
+      } catch {
+        // ignore if immediate review disabled or RPC not deployed yet
+      }
+    }
 
     const pct = Number(result.percentage || 0);
     const visualPct = Math.max(0, Math.min(100, pct));

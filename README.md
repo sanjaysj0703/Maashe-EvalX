@@ -71,8 +71,10 @@ A modern, responsive, **100% static frontend** MCQ Assessment Management Platfor
 ```text
 Exam Portal/
 ├── index.html
+├── reset-password.html    # Supabase Auth email password recovery page
 ├── README.md
-├── supabase_schema.sql    # PostgreSQL JSONB table + RLS policy for Supabase Free Tier
+├── supabase_schema.sql
+├── supabase_migration_auth_rls.sql # Profiles table, triggers, RLS policies & exam grading RPCs
 ├── assets/
 │   └── images/
 │       └── logo.svg
@@ -126,44 +128,27 @@ The application initializes with an empty workspace ready for live use:
 
 ---
 
-## Multi-Device Cloud Sync Setup (Supabase Free Tier + Firebase Fallback)
+## Supabase Auth, PostgreSQL & Security Setup (GitHub Pages)
 
-By default, `MAASHE EvalX` supports both **Supabase (PostgreSQL Free Tier)** and **Firebase Firestore**. When `CLOUD_MODE: 'auto'` is active in `js/config.js`, the portal automatically falls back to Supabase if Firebase fails to fetch, times out, or hits its Spark 50k reads/day limit.
+`MAASHE EvalX` uses **Supabase Auth** (Email/Password, Google OAuth, Email Password Recovery) + **Supabase PostgreSQL** (`public.profiles` + `public.mcq_documents`) with Row Level Security (RLS) and server-side exam grading RPCs.
 
-### Option A: Supabase (PostgreSQL Free Tier) — Recommended for 100+ Concurrent Participants
-Supabase includes **unlimited API requests** and a **500 MB PostgreSQL database** on the free plan, so 100+ simultaneous students registering and fetching enrollment details will never hit daily read caps.
+### 1. Run Database Schema & Auth/RLS Migration
+1. Open your project at [supabase.com](https://supabase.com/).
+2. In **SQL Editor → New Query**, ensure `supabase_schema.sql` has been run, then run **`supabase_migration_auth_rls.sql`**.
+   - Adds `public.profiles` (UUID primary key linked to `auth.users(id)`, `department`, `registration_method`, `account_status`, `created_at`, `updated_at`) without touching existing data.
+   - Enables RLS policies and `SECURITY DEFINER` RPCs (`check_email_registration`, `get_exam_questions_for_student`, `submit_exam_and_grade`, `get_review_questions_for_result`, `get_assessment_summary_by_code`).
 
-1. Create a free project at [supabase.com](https://supabase.com/).
-2. Open **SQL Editor → New Query**, paste the contents of `supabase_schema.sql`, and click **Run** (this creates the `public.mcq_documents` JSONB table, lookup indexes, RLS policy, and Realtime publication).
-3. Go to **Project Settings → API** and copy your **Project URL** and **anon public** key into `js/config.js`:
-   ```js
-   SUPABASE_CONFIG: {
-     url: 'https://YOUR_PROJECT_REF.supabase.co',
-     anonKey: 'YOUR_ANON_PUBLIC_KEY'
-   },
-   // Use 'supabase' for direct PostgreSQL (fastest for 100+ simultaneous users),
-   // or 'auto' to try Firebase first and seamlessly fail over to Supabase.
-   CLOUD_MODE: 'supabase',
-   ```
-4. Commit and push `js/config.js` to GitHub. Every student and admin device connects automatically, and the Admin Dashboard topbar displays **Cloud Synced (Supabase)** (or **Supabase Fallback Active** in `auto` mode).
-
-### Option B: Firebase Firestore Setup
-1. Go to [Firebase Console](https://console.firebase.google.com/) and create a free project.
-2. In the left sidebar, open **Build → Firestore Database** → **Create database**.
-3. Under **Rules**, publish:
-   ```
-   rules_version = '2';
-   service cloud.firestore {
-     match /databases/{database}/documents {
-       match /{document=**} {
-         allow read, write: if true;
-       }
-     }
-   }
-   ```
-   *(Note: Open rules allow client-only static sites without Firebase Auth to read/write shared collections for classroom/team use. For hardened production security, add Firebase Authentication and user-scoped rules.)*
-4. Open **Project Settings → Your apps → Web (`</>`)**, register an app, and copy the `firebaseConfig` values into `FIREBASE_CONFIG` inside `js/config.js`.
-5. If you already created assessments locally before connecting cloud sync, click **Push Local Data to Cloud** on `admin/dashboard.html`.
+### 2. Configure URLs & Google OAuth in Supabase Dashboard
+1. Go to **Authentication → URL Configuration**:
+   - **Site URL:** `https://sanjaysj0703.github.io/Maashe-EvalX`
+   - **Redirect URLs** (add all):
+     - `https://sanjaysj0703.github.io/Maashe-EvalX/student/register.html`
+     - `https://sanjaysj0703.github.io/Maashe-EvalX/student/login.html`
+     - `https://sanjaysj0703.github.io/Maashe-EvalX/reset-password.html`
+     - `https://sanjaysj0703.github.io/Maashe-EvalX/admin/dashboard.html`
+2. Go to **Authentication → Sign In / Providers → Google**:
+   - Enable Google provider, paste your **Client ID** and **Client Secret** from Google Cloud Console (with Authorized Redirect URI `https://yizuxiatmundhqzkprub.supabase.co/auth/v1/callback`).
+3. Verify `SUPABASE_CONFIG` in `js/config.js` contains your Project URL and Publishable/Anon key (never `service_role`).
 
 ---
 

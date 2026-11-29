@@ -25,26 +25,13 @@
       SETTINGS: 'mcq_settings'
     },
 
-    // Firebase Firestore Configuration for Multi-Device Cloud Sync on GitHub Pages.
-    FIREBASE_CONFIG: {
-      apiKey: 'AIzaSyCyrRo1cNL5YCIAW0UeDh2MT_JzLNAiC4E',
-      authDomain: 'maashe-evalx.firebaseapp.com',
-      projectId: 'maashe-evalx',
-      storageBucket: 'maashe-evalx.firebasestorage.app',
-      messagingSenderId: '814212626892',
-      appId: '1:814212626892:web:9b7361110ac9063eb90569',
-      measurementId: 'G-FZ4TPFX180'
-    },
-
-    // Supabase (PostgreSQL Free Tier) Configuration — Primary or Automatic Fallback if Firebase fails/hits quota.
-    // Paste your Project URL and Publishable / anon public key from Supabase -> Project Settings -> API Keys.
+    // Supabase (PostgreSQL + Auth + Realtime) Configuration for GitHub Pages.
+    // Project URL and Publishable key from Supabase -> Project Settings -> Data API & API Keys.
     SUPABASE_CONFIG: {
       url: 'https://yizuxiatmundhqzkprub.supabase.co',
       anonKey: 'sb_publishable_2Cx4e1pS9ywfWdxcqJVvOA_YM_qVcRJ'
     },
 
-    // 'auto' = try Firebase first and automatically fall back to Supabase if Firebase fails;
-    // 'supabase' = use Supabase PostgreSQL directly; 'firebase' = Firebase only.
     CLOUD_MODE: 'supabase',
 
     // SessionStorage Keys
