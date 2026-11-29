@@ -586,13 +586,6 @@
       // fall back to local cache if transient network issue
     }
     const res = loginStudent({ email: cleanEmail, password, rememberMe });
-    if (res.ok && typeof refreshCollection === 'function') {
-      await Promise.allSettled([
-        refreshCollection(KEYS.ASSESSMENTS),
-        refreshCollection(KEYS.ENROLLMENTS),
-        refreshCollection(KEYS.RESULTS)
-      ]);
-    }
     return res;
   }
 

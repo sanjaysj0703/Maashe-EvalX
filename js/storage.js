@@ -50,6 +50,7 @@
   let sbRealtimeChannel = null;
   let cloudEnabled = false;
   let cloudReady = false;
+  let activitiesHydrated = false;
   let cloudError = null;
   let readyPromise = null;
   const memorySnapshots = {};
@@ -525,7 +526,7 @@
   }
 
   function syncActivitiesToCloud(activities) {
-    if (!cloudEnabled || !activeProvider || !Array.isArray(activities)) return;
+    if (!cloudEnabled || !activeProvider || !activitiesHydrated || !Array.isArray(activities)) return;
     trackWrite(
       writeActivitiesToCloud(activities).catch((err) => console.error('Cloud activities sync error:', err))
     );
@@ -1086,6 +1087,16 @@
         }
       }
     }
+    activitiesHydrated = true;
+  }
+
+  function isFastAuthPage() {
+    try {
+      const p = (global.location && global.location.pathname ? global.location.pathname : '').toLowerCase();
+      return /\/(?:student|admin)\/(?:login|register)\.html$/.test(p);
+    } catch {
+      return false;
+    }
   }
 
   function subscribeFirebaseRealtime() {
@@ -1131,6 +1142,7 @@
     const mode = getCloudMode();
     const fbConfig = getActiveFirebaseConfig();
     const sbConfig = getActiveSupabaseConfig();
+    const skipFullHydrate = isFastAuthPage();
 
     if (
       (mode === 'firebase' && !fbConfig) ||
@@ -1164,8 +1176,10 @@
       try {
         activeProvider = 'supabase';
         cloudEnabled = true;
-        await hydrateFromProvider('supabase');
-        subscribeSupabaseRealtime();
+        if (!skipFullHydrate) {
+          await hydrateFromProvider('supabase');
+          subscribeSupabaseRealtime();
+        }
         cloudReady = true;
         cloudError = null;
         return true;
@@ -1200,9 +1214,11 @@
 
         activeProvider = 'firebase';
         cloudEnabled = true;
-        await hydrateFromProvider('firebase');
-        subscribeFirebaseRealtime();
-        if (supabaseClient) subscribeSupabaseRealtime();
+        if (!skipFullHydrate) {
+          await hydrateFromProvider('firebase');
+          subscribeFirebaseRealtime();
+          if (supabaseClient) subscribeSupabaseRealtime();
+        }
 
         cloudReady = true;
         cloudError = null;
@@ -1215,8 +1231,10 @@
           try {
             activeProvider = 'supabase';
             cloudEnabled = true;
-            await hydrateFromProvider('supabase');
-            subscribeSupabaseRealtime();
+            if (!skipFullHydrate) {
+              await hydrateFromProvider('supabase');
+              subscribeSupabaseRealtime();
+            }
             cloudError = `Firebase fallback active (${fbErr.message || 'Firestore unavailable'})`;
             cloudReady = true;
             return true;
@@ -1240,8 +1258,10 @@
       try {
         activeProvider = 'supabase';
         cloudEnabled = true;
-        await hydrateFromProvider('supabase');
-        subscribeSupabaseRealtime();
+        if (!skipFullHydrate) {
+          await hydrateFromProvider('supabase');
+          subscribeSupabaseRealtime();
+        }
         cloudReady = true;
         cloudError = null;
         return true;
