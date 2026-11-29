@@ -88,20 +88,26 @@
   <script src="../js/auth.js"></script>
   <script>
     window.StorageManager.onReady(function () {
-      const { registerAdmin, toggleTheme, showToast } = window.AuthUI;
+      const { registerAdminAsync, toggleTheme, showToast, showLoading, hideLoading } = window.AuthUI;
       document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
 
-      document.getElementById('admin-register-form').addEventListener('submit', (e) => {
+      document.getElementById('admin-register-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const errBox = document.getElementById('admin-reg-error');
-        const res = registerAdmin({
-          fullName: document.getElementById('admin-reg-name').value,
-          username: document.getElementById('admin-reg-username').value,
-          department: document.getElementById('admin-reg-dept').value,
-          email: document.getElementById('admin-reg-email').value,
-          password: document.getElementById('admin-reg-password').value,
-          confirmPassword: document.getElementById('admin-reg-confirm').value
-        });
+        showLoading('Creating admin account...');
+        let res;
+        try {
+          res = await registerAdminAsync({
+            fullName: document.getElementById('admin-reg-name').value,
+            username: document.getElementById('admin-reg-username').value,
+            department: document.getElementById('admin-reg-dept').value,
+            email: document.getElementById('admin-reg-email').value,
+            password: document.getElementById('admin-reg-password').value,
+            confirmPassword: document.getElementById('admin-reg-confirm').value
+          });
+        } finally {
+          hideLoading();
+        }
 
         if (!res.ok) {
           errBox.textContent = res.error;

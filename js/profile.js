@@ -63,6 +63,11 @@
     if (idx === -1) return null;
     users[idx] = { ...users[idx], ...patch, updatedAt: new Date().toISOString() };
     saveData(KEYS.USERS, users);
+    if (typeof global.StorageManager.upsertDoc === 'function') {
+      global.StorageManager.upsertDoc(KEYS.USERS, users[idx]).catch((err) => {
+        console.error('Failed to sync profile update to cloud:', err);
+      });
+    }
 
     // Sync sessionStorage & persisted session metadata
     const sessPayload = JSON.stringify({

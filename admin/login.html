@@ -97,7 +97,7 @@
   <script>
     window.StorageManager.onReady(function () {
       const { KEYS, getData } = window.StorageManager;
-      const { loginAdmin, resetAdminPassword, getAdminSession, getAdminsList, toggleTheme, showToast } = window.AuthUI;
+      const { loginAdminAsync, resetAdminPasswordAsync, getAdminSession, getAdminsList, toggleTheme, showToast, showLoading, hideLoading } = window.AuthUI;
 
       if (getAdminSession()) {
         window.location.href = 'dashboard.html';
@@ -118,14 +118,20 @@
         if (settings.rememberedAdmin) document.getElementById('admin-remember').checked = true;
       }
 
-      document.getElementById('admin-login-form').addEventListener('submit', (e) => {
+      document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const errBox = document.getElementById('admin-login-error');
-        const res = loginAdmin(
-          document.getElementById('admin-identifier').value,
-          document.getElementById('admin-password').value,
-          document.getElementById('admin-remember').checked
-        );
+        showLoading('Signing in...');
+        let res;
+        try {
+          res = await loginAdminAsync(
+            document.getElementById('admin-identifier').value,
+            document.getElementById('admin-password').value,
+            document.getElementById('admin-remember').checked
+          );
+        } finally {
+          hideLoading();
+        }
 
         if (!res.ok) {
           errBox.textContent = res.error;
@@ -148,12 +154,18 @@
         forgotModal.classList.add('hidden');
         forgotModal.classList.remove('flex');
       });
-      document.getElementById('forgot-admin-form').addEventListener('submit', (e) => {
+      document.getElementById('forgot-admin-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const res = resetAdminPassword(
-          document.getElementById('forgot-admin-email').value,
-          document.getElementById('forgot-admin-pass').value
-        );
+        showLoading('Updating password...');
+        let res;
+        try {
+          res = await resetAdminPasswordAsync(
+            document.getElementById('forgot-admin-email').value,
+            document.getElementById('forgot-admin-pass').value
+          );
+        } finally {
+          hideLoading();
+        }
         if (!res.ok) {
           showToast(res.error, 'error');
           return;

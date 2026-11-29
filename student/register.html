@@ -72,19 +72,25 @@
   <script src="../js/auth.js"></script>
   <script>
     window.StorageManager.onReady(function () {
-      const { registerStudent, toggleTheme, showToast } = window.AuthUI;
+      const { registerStudentAsync, toggleTheme, showToast, showLoading, hideLoading } = window.AuthUI;
       document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
 
-      document.getElementById('student-register-form').addEventListener('submit', (e) => {
+      document.getElementById('student-register-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const errBox = document.getElementById('reg-error');
-        const res = registerStudent({
-          fullName: document.getElementById('reg-name').value,
-          email: document.getElementById('reg-email').value,
-          department: document.getElementById('reg-department').value,
-          password: document.getElementById('reg-password').value,
-          confirmPassword: document.getElementById('reg-confirm-password').value
-        });
+        showLoading('Creating your account...');
+        let res;
+        try {
+          res = await registerStudentAsync({
+            fullName: document.getElementById('reg-name').value,
+            email: document.getElementById('reg-email').value,
+            department: document.getElementById('reg-department').value,
+            password: document.getElementById('reg-password').value,
+            confirmPassword: document.getElementById('reg-confirm-password').value
+          });
+        } finally {
+          hideLoading();
+        }
 
         if (!res.ok) {
           errBox.textContent = res.error;

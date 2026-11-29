@@ -82,7 +82,7 @@
   <script>
     window.StorageManager.onReady(function () {
       const { KEYS, getData } = window.StorageManager;
-      const { loginStudent, resetStudentPassword, getStudentSession, toggleTheme, showToast } = window.AuthUI;
+      const { loginStudentAsync, resetStudentPasswordAsync, getStudentSession, toggleTheme, showToast, showLoading, hideLoading } = window.AuthUI;
 
       if (getStudentSession()) {
         window.location.href = 'dashboard.html';
@@ -99,14 +99,20 @@
         if (settings.rememberedEmail) document.getElementById('login-remember').checked = true;
       }
 
-      document.getElementById('student-login-form').addEventListener('submit', (e) => {
+      document.getElementById('student-login-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const errBox = document.getElementById('login-error');
-        const res = loginStudent({
-          email: document.getElementById('login-email').value,
-          password: document.getElementById('login-password').value,
-          rememberMe: document.getElementById('login-remember').checked
-        });
+        showLoading('Signing in...');
+        let res;
+        try {
+          res = await loginStudentAsync({
+            email: document.getElementById('login-email').value,
+            password: document.getElementById('login-password').value,
+            rememberMe: document.getElementById('login-remember').checked
+          });
+        } finally {
+          hideLoading();
+        }
 
         if (!res.ok) {
           errBox.textContent = res.error;
@@ -129,12 +135,18 @@
         forgotModal.classList.add('hidden');
         forgotModal.classList.remove('flex');
       });
-      document.getElementById('forgot-form').addEventListener('submit', (e) => {
+      document.getElementById('forgot-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const res = resetStudentPassword(
-          document.getElementById('forgot-email').value,
-          document.getElementById('forgot-new-pass').value
-        );
+        showLoading('Updating password...');
+        let res;
+        try {
+          res = await resetStudentPasswordAsync(
+            document.getElementById('forgot-email').value,
+            document.getElementById('forgot-new-pass').value
+          );
+        } finally {
+          hideLoading();
+        }
         if (!res.ok) {
           showToast(res.error, 'error');
           return;

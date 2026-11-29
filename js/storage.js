@@ -50,6 +50,26 @@
   const memorySnapshots = {};
   const unsubscribers = [];
   const pendingWrites = new Set();
+  const pendingDocIds = {};
+
+  function markDocPending(key, id, isPending) {
+    if (!pendingDocIds[key]) pendingDocIds[key] = new Set();
+    if (isPending) pendingDocIds[key].add(String(id));
+    else pendingDocIds[key].delete(String(id));
+  }
+
+  function mergePendingWithCloud(key, cloudItems) {
+    const pend = pendingDocIds[key];
+    if (!pend || pend.size === 0) return cloudItems;
+    const localItems = getData(key, []);
+    const mergedMap = new Map(cloudItems.map((i) => [String(i.id), i]));
+    localItems.forEach((loc) => {
+      if (loc && loc.id && pend.has(String(loc.id)) && !mergedMap.has(String(loc.id))) {
+        mergedMap.set(String(loc.id), loc);
+      }
+    });
+    return Array.from(mergedMap.values());
+  }
 
   function trackWrite(promise) {
     if (!promise || typeof promise.finally !== 'function') return promise;
@@ -656,29 +676,53 @@
   /* ----------------------------------------------------------
    * Firebase Firestore Loader & Real-Time Sync
    * ---------------------------------------------------------- */
-  function loadExternalScript(src) {
-    return new Promise((resolve, reject) => {
-      if (typeof document === 'undefined' || !document.head) {
-        reject(new Error('No DOM head available'));
+  async function loadExternalScript(src, retries = 2) {
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        await new Promise((resolve, reject) => {
+          if (typeof document === 'undefined' || !document.head) {
+            reject(new Error('No DOM head available'));
+            return;
+          }
+          const existing = Array.from(document.querySelectorAll('script')).find((s) => s.src === src);
+          if (existing) {
+            resolve();
+            return;
+          }
+          const s = document.createElement('script');
+          s.src = src;
+          s.async = true;
+          s.onload = () => resolve();
+          s.onerror = () => {
+            s.remove();
+            reject(new Error(`Failed to load ${src}`));
+          };
+          document.head.appendChild(s);
+        });
         return;
+      } catch (err) {
+        if (attempt === retries) throw err;
+        await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
       }
-      const existing = Array.from(document.querySelectorAll('script')).find((s) => s.src === src);
-      if (existing) {
-        resolve();
-        return;
-      }
-      const s = document.createElement('script');
-      s.src = src;
-      s.async = true;
-      s.onload = () => resolve();
-      s.onerror = () => reject(new Error(`Failed to load ${src}`));
-      document.head.appendChild(s);
-    });
+    }
   }
 
   function applyCloudSnapshot(key, items) {
-    memorySnapshots[key] = items.map((i) => ({ ...i }));
-    saveLocalOnly(key, items);
+    const merged = mergePendingWithCloud(key, items);
+    memorySnapshots[key] = merged.map((i) => ({ ...i }));
+    saveLocalOnly(key, merged);
+  }
+
+  function mergeDocsIntoLocal(key, docs) {
+    if (!Array.isArray(docs) || docs.length === 0) return;
+    const current = getData(key, []);
+    const map = new Map(current.filter((i) => i && i.id).map((i) => [String(i.id), i]));
+    docs.forEach((d) => {
+      if (d && d.id) map.set(String(d.id), d);
+    });
+    const next = Array.from(map.values());
+    memorySnapshots[key] = next.map((i) => ({ ...i }));
+    saveLocalOnly(key, next);
   }
 
   async function initCloudSync() {
@@ -700,6 +744,11 @@
         : global.firebase.initializeApp(fbConfig);
 
       cloudDb = app.firestore();
+      try {
+        cloudDb.settings({ experimentalAutoDetectLongPolling: true });
+      } catch {
+        // ignore if settings already applied
+      }
       cloudEnabled = true;
 
       // Initial hydrate from Firestore (or migrate existing local items if cloud collection is empty)
@@ -798,6 +847,77 @@
     return readyPromise;
   }
 
+  async function ensureConnectedForAction() {
+    await ensureReady();
+    if (isCloudConfigured() && (!cloudDb || !cloudEnabled)) {
+      readyPromise = initCloudSync();
+      await readyPromise;
+    }
+    if (isCloudConfigured() && (!cloudDb || !cloudEnabled)) {
+      throw new Error(cloudError || 'Unable to connect to Firebase Firestore. Please check your internet connection and try again.');
+    }
+    return Boolean(cloudDb && cloudEnabled);
+  }
+
+  /**
+   * Atomically upsert a single document to Firestore + merge into LocalStorage.
+   * Awaits server acknowledgement so concurrent registrations never silently drop.
+   */
+  async function upsertDoc(key, docObj) {
+    if (!docObj || !docObj.id) {
+      throw new Error('Document must have an id.');
+    }
+    const idStr = String(docObj.id);
+    markDocPending(key, idStr, true);
+    try {
+      const connected = await ensureConnectedForAction();
+      if (connected) {
+        recordCloudUsage({ writes: 1 });
+        await cloudDb.collection(key).doc(idStr).set(docObj);
+      }
+      mergeDocsIntoLocal(key, [docObj]);
+      return docObj;
+    } catch (err) {
+      if (err && (err.code === 'resource-exhausted' || /quota/i.test(err.message || ''))) {
+        recordCloudUsage({ error: err.message || 'Firestore write quota exhausted' });
+      }
+      throw err;
+    } finally {
+      markDocPending(key, idStr, false);
+    }
+  }
+
+  /**
+   * Live query by field (queries Firestore directly when connected and merges into LocalStorage).
+   */
+  async function queryByField(key, field, value) {
+    const connected = await ensureConnectedForAction();
+    if (connected) {
+      const snap = await cloudDb.collection(key).where(field, '==', value).get();
+      recordCloudUsage({ reads: Math.max(1, snap.size) });
+      const docs = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+      if (docs.length > 0) {
+        mergeDocsIntoLocal(key, docs);
+      }
+      return docs;
+    }
+    const local = getData(key, []);
+    return local.filter((item) => item && item[field] === value);
+  }
+
+  /**
+   * Force-refresh a collection from Firestore into LocalStorage.
+   */
+  async function refreshCollection(key) {
+    const connected = await ensureConnectedForAction();
+    if (!connected) return getData(key, []);
+    const snap = await cloudDb.collection(key).get();
+    recordCloudUsage({ reads: Math.max(1, snap.size) });
+    const items = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    applyCloudSnapshot(key, items);
+    return getData(key, []);
+  }
+
   function onReady(callback) {
     if (typeof callback !== 'function') return;
     const run = () => {
@@ -858,6 +978,9 @@
     ensureReady,
     onReady,
     flushCloudWrites,
+    upsertDoc,
+    queryByField,
+    refreshCollection,
     pushLocalDataToCloud,
     saveFirebaseOverride,
     clearFirebaseOverride,

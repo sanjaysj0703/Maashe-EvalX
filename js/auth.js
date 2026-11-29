@@ -11,7 +11,7 @@
 (function (global) {
   'use strict';
 
-  const { KEYS, getData, saveData, generateId, logActivity } = global.StorageManager;
+  const { KEYS, getData, saveData, generateId, logActivity, upsertDoc, queryByField, refreshCollection } = global.StorageManager;
   const { SESSION_KEYS } = global.APP_CONFIG;
 
   /* ----------------------------------------------------------
@@ -268,18 +268,21 @@
       const parsed = JSON.parse(raw);
       const users = getData(KEYS.USERS, []);
       const fresh = users.find((u) => u.id === parsed.id);
-      if (!fresh || fresh.status === 'Inactive' || fresh.status === 'Suspended') {
-        sessionStorage.removeItem(SESSION_KEYS.STUDENT_SESSION);
-        localStorage.removeItem(PERSISTED_STUDENT_KEY);
-        return null;
+      if (fresh) {
+        if (fresh.status === 'Inactive' || fresh.status === 'Suspended') {
+          sessionStorage.removeItem(SESSION_KEYS.STUDENT_SESSION);
+          localStorage.removeItem(PERSISTED_STUDENT_KEY);
+          return null;
+        }
+        return fresh;
       }
-      return fresh;
+      return parsed;
     } catch {
       return null;
     }
   }
 
-  function registerAdmin({ fullName, email, username, department, password, confirmPassword }) {
+  function validateAdminRegistration({ fullName, email, username, password, confirmPassword }) {
     const cleanName = (fullName || '').trim();
     const cleanEmail = (email || '').trim().toLowerCase();
     const cleanUsername = (username || '').trim().toLowerCase();
@@ -300,20 +303,26 @@
     if (password !== confirmPassword) {
       return { ok: false, error: 'Passwords do not match.' };
     }
+    return { ok: true, cleanName, cleanEmail, cleanUsername };
+  }
+
+  function registerAdmin({ fullName, email, username, department, password, confirmPassword }) {
+    const v = validateAdminRegistration({ fullName, email, username, password, confirmPassword });
+    if (!v.ok) return v;
 
     const admins = getAdminsList();
-    if (admins.some((a) => (a.email || '').toLowerCase() === cleanEmail)) {
+    if (admins.some((a) => (a.email || '').toLowerCase() === v.cleanEmail)) {
       return { ok: false, error: 'An administrator account with this email already exists.' };
     }
-    if (admins.some((a) => (a.username || '').toLowerCase() === cleanUsername)) {
+    if (admins.some((a) => (a.username || '').toLowerCase() === v.cleanUsername)) {
       return { ok: false, error: 'This admin username is already taken.' };
     }
 
     const newAdmin = {
       id: generateId('ADM'),
-      name: cleanName,
-      email: cleanEmail,
-      username: cleanUsername,
+      name: v.cleanName,
+      email: v.cleanEmail,
+      username: v.cleanUsername,
       department: (department || 'Administration').trim(),
       password,
       role: 'Platform Administrator',
@@ -323,6 +332,75 @@
     saveData(KEYS.ADMIN, [newAdmin, ...admins]);
     logActivity('admin', `New administrator registered: ${newAdmin.name} (${newAdmin.email})`, newAdmin.name);
     return { ok: true, admin: newAdmin };
+  }
+
+  async function registerAdminAsync({ fullName, email, username, department, password, confirmPassword }) {
+    const v = validateAdminRegistration({ fullName, email, username, password, confirmPassword });
+    if (!v.ok) return v;
+
+    try {
+      const [cloudEmailHits, cloudUserHits] = await Promise.all([
+        queryByField(KEYS.ADMIN, 'email', v.cleanEmail),
+        queryByField(KEYS.ADMIN, 'username', v.cleanUsername)
+      ]);
+      const admins = getAdminsList();
+      if (cloudEmailHits.length > 0 || admins.some((a) => (a.email || '').toLowerCase() === v.cleanEmail)) {
+        return { ok: false, error: 'An administrator account with this email already exists.' };
+      }
+      if (cloudUserHits.length > 0 || admins.some((a) => (a.username || '').toLowerCase() === v.cleanUsername)) {
+        return { ok: false, error: 'This admin username is already taken.' };
+      }
+
+      const newAdmin = {
+        id: generateId('ADM'),
+        name: v.cleanName,
+        email: v.cleanEmail,
+        username: v.cleanUsername,
+        department: (department || 'Administration').trim(),
+        password,
+        role: 'Platform Administrator',
+        createdAt: new Date().toISOString()
+      };
+
+      await upsertDoc(KEYS.ADMIN, newAdmin);
+      logActivity('admin', `New administrator registered: ${newAdmin.name} (${newAdmin.email})`, newAdmin.name);
+      return { ok: true, admin: newAdmin };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Unable to save admin account to cloud database.' };
+    }
+  }
+
+  async function loginAdminAsync(identifier, password, rememberMe = false) {
+    try {
+      const idNorm = (identifier || '').trim().toLowerCase();
+      if (idNorm) {
+        const field = idNorm.includes('@') ? 'email' : 'username';
+        await queryByField(KEYS.ADMIN, field, idNorm);
+      }
+    } catch {
+      // fall back to local cache if query fails
+    }
+    return loginAdmin(identifier, password, rememberMe);
+  }
+
+  async function resetAdminPasswordAsync(email, newPassword) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!newPassword || newPassword.length < 6) {
+      return { ok: false, error: 'New password must be at least 6 characters.' };
+    }
+    try {
+      await queryByField(KEYS.ADMIN, 'email', cleanEmail);
+      const admins = getAdminsList();
+      const idx = admins.findIndex((a) => (a.email || '').toLowerCase() === cleanEmail);
+      if (idx === -1) {
+        return { ok: false, error: 'No administrator account found with that email address.' };
+      }
+      const updated = { ...admins[idx], password: newPassword };
+      await upsertDoc(KEYS.ADMIN, updated);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Failed to update admin password.' };
+    }
   }
 
   function loginAdmin(identifier, password, rememberMe = false) {
@@ -390,7 +468,7 @@
     return session;
   }
 
-  function registerStudent({ fullName, email, password, confirmPassword, department }) {
+  function validateStudentRegistration({ fullName, email, password, confirmPassword }) {
     const cleanName = (fullName || '').trim();
     const cleanEmail = (email || '').trim().toLowerCase();
 
@@ -407,16 +485,22 @@
     if (password !== confirmPassword) {
       return { ok: false, error: 'Passwords do not match.' };
     }
+    return { ok: true, cleanName, cleanEmail };
+  }
+
+  function registerStudent({ fullName, email, password, confirmPassword, department }) {
+    const v = validateStudentRegistration({ fullName, email, password, confirmPassword });
+    if (!v.ok) return v;
 
     const users = getData(KEYS.USERS, []);
-    if (users.some((u) => (u.email || '').toLowerCase() === cleanEmail)) {
-      return { ok: false, error: 'An account with this email already exists in this browser.' };
+    if (users.some((u) => (u.email || '').toLowerCase() === v.cleanEmail)) {
+      return { ok: false, error: 'An account with this email already exists.' };
     }
 
     const newUser = {
       id: generateId('STU'),
-      fullName: cleanName,
-      email: cleanEmail,
+      fullName: v.cleanName,
+      email: v.cleanEmail,
       password,
       registrationDate: new Date().toISOString(),
       status: 'Active',
@@ -429,13 +513,42 @@
     return { ok: true, user: newUser };
   }
 
+  async function registerStudentAsync({ fullName, email, password, confirmPassword, department }) {
+    const v = validateStudentRegistration({ fullName, email, password, confirmPassword });
+    if (!v.ok) return v;
+
+    try {
+      const cloudMatches = await queryByField(KEYS.USERS, 'email', v.cleanEmail);
+      const users = getData(KEYS.USERS, []);
+      if (cloudMatches.length > 0 || users.some((u) => (u.email || '').toLowerCase() === v.cleanEmail)) {
+        return { ok: false, error: 'An account with this email is already registered.' };
+      }
+
+      const newUser = {
+        id: generateId('STU'),
+        fullName: v.cleanName,
+        email: v.cleanEmail,
+        password,
+        registrationDate: new Date().toISOString(),
+        status: 'Active',
+        department: (department || 'General').trim()
+      };
+
+      await upsertDoc(KEYS.USERS, newUser);
+      logActivity('user', `New student registered: ${newUser.fullName} (${newUser.email})`, newUser.fullName);
+      return { ok: true, user: newUser };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Unable to register account in cloud database. Please try again.' };
+    }
+  }
+
   function loginStudent({ email, password, rememberMe }) {
     const cleanEmail = (email || '').trim().toLowerCase();
     const users = getData(KEYS.USERS, []);
     const user = users.find((u) => (u.email || '').toLowerCase() === cleanEmail);
 
     if (!user) {
-      return { ok: false, error: 'No student account found with that email in this browser.' };
+      return { ok: false, error: 'No student account found with that email address.' };
     }
     if (user.status === 'Inactive' || user.status === 'Suspended') {
       return { ok: false, error: `Your account is currently marked as ${user.status}. Please contact the administrator.` };
@@ -463,6 +576,26 @@
     return { ok: true, user };
   }
 
+  async function loginStudentAsync({ email, password, rememberMe }) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    try {
+      if (cleanEmail) {
+        await queryByField(KEYS.USERS, 'email', cleanEmail);
+      }
+    } catch {
+      // fall back to local cache if transient network issue
+    }
+    const res = loginStudent({ email: cleanEmail, password, rememberMe });
+    if (res.ok && typeof refreshCollection === 'function') {
+      await Promise.allSettled([
+        refreshCollection(KEYS.ASSESSMENTS),
+        refreshCollection(KEYS.ENROLLMENTS),
+        refreshCollection(KEYS.RESULTS)
+      ]);
+    }
+    return res;
+  }
+
   function resetStudentPassword(email, newPassword) {
     const cleanEmail = (email || '').trim().toLowerCase();
     const users = getData(KEYS.USERS, []);
@@ -476,6 +609,26 @@
     users[idx].password = newPassword;
     saveData(KEYS.USERS, users);
     return { ok: true };
+  }
+
+  async function resetStudentPasswordAsync(email, newPassword) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!newPassword || newPassword.length < 6) {
+      return { ok: false, error: 'New password must be at least 6 characters.' };
+    }
+    try {
+      await queryByField(KEYS.USERS, 'email', cleanEmail);
+      const users = getData(KEYS.USERS, []);
+      const idx = users.findIndex((u) => (u.email || '').toLowerCase() === cleanEmail);
+      if (idx === -1) {
+        return { ok: false, error: 'No student account found with that email address.' };
+      }
+      const updated = { ...users[idx], password: newPassword };
+      await upsertDoc(KEYS.USERS, updated);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Failed to update password.' };
+    }
   }
 
   function logoutStudent(redirectPath = 'login.html') {
@@ -823,13 +976,19 @@
     getAdminSession,
     getStudentSession,
     registerAdmin,
+    registerAdminAsync,
     loginAdmin,
+    loginAdminAsync,
     resetAdminPassword,
+    resetAdminPasswordAsync,
     logoutAdmin,
     requireAdminAuth,
     registerStudent,
+    registerStudentAsync,
     loginStudent,
+    loginStudentAsync,
     resetStudentPassword,
+    resetStudentPasswordAsync,
     resetDemoStudentPassword: resetStudentPassword,
     logoutStudent,
     requireStudentAuth,

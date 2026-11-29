@@ -210,9 +210,17 @@
     sessionState.resultId = resultRecord.id;
     persistSession();
 
-    const results = getData(KEYS.RESULTS, []);
-    results.push(resultRecord);
-    saveData(KEYS.RESULTS, results);
+    if (typeof global.StorageManager.upsertDoc === 'function') {
+      global.StorageManager.upsertDoc(KEYS.RESULTS, resultRecord).catch(() => {
+        const results = getData(KEYS.RESULTS, []);
+        results.push(resultRecord);
+        saveData(KEYS.RESULTS, results);
+      });
+    } else {
+      const results = getData(KEYS.RESULTS, []);
+      results.push(resultRecord);
+      saveData(KEYS.RESULTS, results);
+    }
 
     if (global.RetakeService) {
       global.RetakeService.markRetakeUsed(student.id, assessment.id);

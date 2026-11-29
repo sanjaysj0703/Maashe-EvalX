@@ -11,7 +11,7 @@
 (function (global) {
   'use strict';
 
-  const { KEYS, getData, saveData, generateId, logActivity } = global.StorageManager;
+  const { KEYS, getData, saveData, generateId, logActivity, upsertDoc, queryByField, refreshCollection } = global.StorageManager;
   const { requireStudentAuth, renderPortalShell, escapeHtml, formatDate, formatDateTime, formatDuration, showToast } = global.AuthUI;
 
   let verifiedAssessment = null;
@@ -291,11 +291,28 @@
       });
     });
 
-    document.getElementById('btn-verify-code')?.addEventListener('click', () => {
-      const code = document.getElementById('enroll-code-input').value;
+    document.getElementById('btn-verify-code')?.addEventListener('click', async () => {
+      const verifyBtn = document.getElementById('btn-verify-code');
+      const code = document.getElementById('enroll-code-input').value.trim().toUpperCase();
       const feedback = document.getElementById('enroll-feedback');
       const preview = document.getElementById('enroll-preview-card');
       const enrollBtn = document.getElementById('btn-confirm-enroll');
+
+      verifyBtn.disabled = true;
+      verifyBtn.textContent = 'Verifying...';
+      try {
+        if (code) {
+          await Promise.allSettled([
+            queryByField(KEYS.ASSESSMENTS, 'enrollmentCode', code),
+            refreshCollection(KEYS.ASSESSMENTS),
+            refreshCollection(KEYS.ENROLLMENTS),
+            refreshCollection(KEYS.QUESTIONS)
+          ]);
+        }
+      } finally {
+        verifyBtn.disabled = false;
+        verifyBtn.textContent = 'Verify Code';
+      }
 
       const check = validateEnrollmentCode(code);
       if (!check.ok) {
@@ -325,28 +342,41 @@
       enrollBtn.disabled = false;
     });
 
-    document.getElementById('btn-confirm-enroll')?.addEventListener('click', () => {
+    document.getElementById('btn-confirm-enroll')?.addEventListener('click', async () => {
       if (!verifiedAssessment) return;
-      // Re-verify to guard against duplicate clicks
-      const recheck = validateEnrollmentCode(verifiedAssessment.enrollmentCode);
-      if (!recheck.ok) {
-        showToast(recheck.error, 'error');
-        return;
-      }
+      const enrollBtn = document.getElementById('btn-confirm-enroll');
+      enrollBtn.disabled = true;
+      enrollBtn.textContent = 'Enrolling...';
 
-      const enrollments = getData(KEYS.ENROLLMENTS, []);
-      enrollments.push({
-        id: generateId('ENR'),
-        userId: student.id,
-        assessmentId: verifiedAssessment.id,
-        code: verifiedAssessment.enrollmentCode,
-        enrolledAt: new Date().toISOString()
-      });
-      saveData(KEYS.ENROLLMENTS, enrollments);
-      logActivity('user', `${student.fullName} enrolled in "${verifiedAssessment.title}"`, student.fullName);
-      showToast(`Enrolled in ${verifiedAssessment.title}!`, 'success');
-      closeEnrollModal();
-      renderDashboard(student);
+      try {
+        await Promise.allSettled([
+          refreshCollection(KEYS.ASSESSMENTS),
+          refreshCollection(KEYS.ENROLLMENTS)
+        ]);
+        const recheck = validateEnrollmentCode(verifiedAssessment.enrollmentCode);
+        if (!recheck.ok) {
+          showToast(recheck.error, 'error');
+          return;
+        }
+
+        const newEnrollment = {
+          id: generateId('ENR'),
+          userId: student.id,
+          assessmentId: verifiedAssessment.id,
+          code: verifiedAssessment.enrollmentCode,
+          enrolledAt: new Date().toISOString()
+        };
+        await upsertDoc(KEYS.ENROLLMENTS, newEnrollment);
+        logActivity('user', `${student.fullName} enrolled in "${verifiedAssessment.title}"`, student.fullName);
+        showToast(`Enrolled in ${verifiedAssessment.title}!`, 'success');
+        closeEnrollModal();
+        renderDashboard(student);
+      } catch (err) {
+        showToast(err.message || 'Enrollment failed. Please try again.', 'error');
+      } finally {
+        enrollBtn.disabled = false;
+        enrollBtn.textContent = 'Enroll Now';
+      }
     });
 
     window.addEventListener('cloudsync', () => renderDashboard(global.AuthUI.getStudentSession() || student));

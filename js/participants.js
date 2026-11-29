@@ -10,7 +10,7 @@
 (function (global) {
   'use strict';
 
-  const { KEYS, getData, saveData, logActivity, generateId } = global.StorageManager;
+  const { KEYS, getData, saveData, logActivity, generateId, upsertDoc, refreshCollection } = global.StorageManager;
   const { requireAdminAuth, renderPortalShell, renderAvatarHtml, escapeHtml, formatDate, showToast, showConfirm } = global.AuthUI;
   const { exportRecords } = global.ExportService;
 
@@ -319,6 +319,7 @@
         ...(password ? { password } : {})
       };
       saveData(KEYS.USERS, users);
+      if (typeof upsertDoc === 'function') upsertDoc(KEYS.USERS, users[idx]).catch(() => {});
       logActivity('user', `Updated participant ${fullName} (${id})`, 'Admin');
       showToast('Participant updated.', 'success');
     } else {
@@ -336,6 +337,7 @@
         registrationDate: new Date().toISOString()
       };
       saveData(KEYS.USERS, [newUser, ...users]);
+      if (typeof upsertDoc === 'function') upsertDoc(KEYS.USERS, newUser).catch(() => {});
       logActivity('user', `Added participant ${fullName} (${newUser.id})`, 'Admin');
       showToast('Participant added.', 'success');
     }
@@ -497,6 +499,22 @@
         exportMenu.classList.add('hidden');
         handleExport(btn.getAttribute('data-format'));
       });
+    });
+
+    document.getElementById('btn-refresh-participants')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-refresh-participants');
+      if (btn) btn.disabled = true;
+      try {
+        await Promise.allSettled([
+          refreshCollection(KEYS.USERS),
+          refreshCollection(KEYS.RESULTS),
+          refreshCollection(KEYS.ENROLLMENTS)
+        ]);
+        renderTable();
+        showToast('Participants synced from cloud.', 'success');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     });
 
     window.addEventListener('cloudsync', renderTable);
