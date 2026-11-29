@@ -57,28 +57,43 @@
     { id: 'av-8', label: 'Slate Architect', src: makeSvgAvatar('#334155', '#4f46e5', '#0f172a', '#27272a', '#d69e72', 'curl') }
   ];
 
-  function updateUserRecord(userId, patch) {
+  async function updateUserRecord(userId, patch) {
     const users = getData(KEYS.USERS, []);
     const idx = users.findIndex((u) => u.id === userId);
-    if (idx === -1) return null;
-    users[idx] = { ...users[idx], ...patch, updatedAt: new Date().toISOString() };
+    const base = idx !== -1 ? users[idx] : (global.AuthUI.getStudentSession() || { id: userId });
+    const nextUser = { ...base, ...patch, updatedAt: new Date().toISOString() };
+
+    if (idx !== -1) users[idx] = nextUser;
+    else users.unshift(nextUser);
     saveData(KEYS.USERS, users);
-    if (typeof global.StorageManager.upsertDoc === 'function') {
-      global.StorageManager.upsertDoc(KEYS.USERS, users[idx]).catch((err) => {
-        console.error('Failed to sync profile update to cloud:', err);
-      });
+
+    if (typeof global.StorageManager.getSupabaseClient === 'function') {
+      try {
+        const sb = await global.StorageManager.getSupabaseClient();
+        if (sb && sb.auth) {
+          const profPatch = {};
+          if (patch.fullName !== undefined) profPatch.full_name = patch.fullName;
+          if (patch.avatar !== undefined) profPatch.avatar_data = patch.avatar;
+          if (patch.phone !== undefined) profPatch.phone = patch.phone;
+          if (patch.dob !== undefined) profPatch.dob = patch.dob;
+          if (patch.gender !== undefined) profPatch.gender = patch.gender;
+          if (patch.institution !== undefined) profPatch.institution = patch.institution;
+          if (patch.location !== undefined) profPatch.location = patch.location;
+          if (patch.bio !== undefined) profPatch.bio = patch.bio;
+
+          if (Object.keys(profPatch).length > 0) {
+            await sb.from('profiles').update(profPatch).eq('id', userId);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to sync profile update to Supabase:', err);
+      }
     }
 
-    // Sync sessionStorage & persisted session metadata
-    const sessPayload = JSON.stringify({
-      id: users[idx].id,
-      fullName: users[idx].fullName,
-      email: users[idx].email,
-      loggedInAt: new Date().toISOString()
-    });
-    sessionStorage.setItem(global.APP_CONFIG.SESSION_KEYS.STUDENT_SESSION, sessPayload);
-    localStorage.setItem('mcq_student_persisted_session', sessPayload);
-    return users[idx];
+    if (typeof global.AuthUI.setStudentSession === 'function') {
+      global.AuthUI.setStudentSession(nextUser);
+    }
+    return nextUser;
   }
 
   function resizeImageToDataUrl(file, maxDim = 256) {
@@ -179,10 +194,10 @@
     refreshAll();
 
     // Select Built-in Avatar
-    document.getElementById('avatar-presets-grid')?.addEventListener('click', (e) => {
+    document.getElementById('avatar-presets-grid')?.addEventListener('click', async (e) => {
       const btn = e.target.closest('button[data-avatar-src]');
       if (!btn) return;
-      const updated = updateUserRecord(student.id, { avatar: btn.getAttribute('data-avatar-src') });
+      const updated = await updateUserRecord(student.id, { avatar: btn.getAttribute('data-avatar-src') });
       if (updated) {
         student = updated;
         showToast('Display avatar updated!', 'success');
@@ -202,7 +217,7 @@
       }
       try {
         const dataUrl = await resizeImageToDataUrl(file, 256);
-        const updated = updateUserRecord(student.id, { avatar: dataUrl });
+        const updated = await updateUserRecord(student.id, { avatar: dataUrl });
         if (updated) {
           student = updated;
           showToast('Profile photo uploaded as DP!', 'success');
@@ -216,8 +231,8 @@
     });
 
     // Remove DP (reset to initials)
-    document.getElementById('btn-remove-dp')?.addEventListener('click', () => {
-      const updated = updateUserRecord(student.id, { avatar: '' });
+    document.getElementById('btn-remove-dp')?.addEventListener('click', async () => {
+      const updated = await updateUserRecord(student.id, { avatar: '' });
       if (updated) {
         student = updated;
         showToast('Display picture removed.', 'info');
@@ -225,31 +240,18 @@
       }
     });
 
-    // Save Personal Details
-    document.getElementById('profile-details-form')?.addEventListener('submit', (e) => {
+    // Save Personal Details (only permitted student fields; email & department stay admin-controlled)
+    document.getElementById('profile-details-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fullName = document.getElementById('prof-full-name').value.trim();
-      const email = document.getElementById('prof-email').value.trim().toLowerCase();
 
       if (!fullName || fullName.length < 2) {
         showToast('Please enter a valid full name.', 'error');
         return;
       }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        showToast('Please enter a valid email address.', 'error');
-        return;
-      }
 
-      const users = getData(KEYS.USERS, []);
-      if (users.some((u) => u.id !== student.id && (u.email || '').toLowerCase() === email)) {
-        showToast('Another account is already registered with this email.', 'error');
-        return;
-      }
-
-      const updated = updateUserRecord(student.id, {
+      const updated = await updateUserRecord(student.id, {
         fullName,
-        email,
-        department: document.getElementById('prof-department').value.trim() || 'General',
         phone: document.getElementById('prof-phone').value.trim(),
         dob: document.getElementById('prof-dob').value,
         gender: document.getElementById('prof-gender').value,
@@ -266,17 +268,13 @@
       }
     });
 
-    // Change Password
-    document.getElementById('profile-password-form')?.addEventListener('submit', (e) => {
+    // Change Password via Supabase Auth
+    document.getElementById('profile-password-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const currentPass = document.getElementById('prof-current-pass').value;
       const newPass = document.getElementById('prof-new-pass').value;
       const confirmPass = document.getElementById('prof-confirm-pass').value;
 
-      if (currentPass !== student.password) {
-        showToast('Current password is incorrect.', 'error');
-        return;
-      }
       if (!newPass || newPass.length < 6) {
         showToast('New password must be at least 6 characters.', 'error');
         return;
@@ -286,11 +284,30 @@
         return;
       }
 
-      const updated = updateUserRecord(student.id, { password: newPass });
-      if (updated) {
-        student = updated;
-        document.getElementById('profile-password-form').reset();
-        showToast('Password updated successfully!', 'success');
+      try {
+        const sb = await global.StorageManager.getSupabaseClient();
+        if (sb && sb.auth) {
+          if (student.registrationMethod !== 'Google') {
+            const { error: verifyErr } = await sb.auth.signInWithPassword({
+              email: student.email,
+              password: currentPass
+            });
+            if (verifyErr) {
+              showToast('Current password is incorrect.', 'error');
+              return;
+            }
+          }
+          const { error: updErr } = await sb.auth.updateUser({ password: newPass });
+          if (updErr) {
+            showToast(updErr.message || 'Failed to update password.', 'error');
+            return;
+          }
+          document.getElementById('profile-password-form').reset();
+          showToast('Password updated successfully!', 'success');
+          return;
+        }
+      } catch (err) {
+        showToast(err.message || 'Unable to update password.', 'error');
       }
     });
   }

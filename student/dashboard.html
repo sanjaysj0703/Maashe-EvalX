@@ -54,7 +54,7 @@
         </section>
 
         <!-- Enrolled Assessments Grid -->
-        <section class="space-y-3">
+        <section id="enrolled-assessments-section" class="space-y-3 scroll-mt-20">
           <h3 class="font-display font-bold text-lg text-slate-900 dark:text-white">My Enrolled Assessments</h3>
           <div id="student-assessments-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
         </section>
@@ -108,13 +108,13 @@
 
   <!-- Enrollment Modal -->
   <div id="enroll-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl animate-fade-up">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl animate-fade-up max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-        <h3 class="font-display font-bold text-lg text-slate-900 dark:text-white">Enroll in Assessment</h3>
+        <h3 id="enroll-modal-title" class="font-display font-bold text-lg text-slate-900 dark:text-white">Enroll in Assessment</h3>
         <button type="button" id="close-enroll-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
 
-      <div class="mt-4 space-y-4">
+      <div id="enroll-step-verify" class="mt-4 space-y-4">
         <div>
           <label for="enroll-code-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Enter Assessment Code</label>
           <div class="flex gap-2">
@@ -131,6 +131,9 @@
           Enroll Now
         </button>
       </div>
+
+      <!-- Desktop/Laptop Immediate Exam Start & Instructions Screen -->
+      <div id="enroll-step-start" class="hidden mt-4 space-y-4"></div>
     </div>
   </div>
 

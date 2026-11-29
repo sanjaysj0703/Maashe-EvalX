@@ -11,7 +11,18 @@
 (function (global) {
   'use strict';
 
-  const { KEYS, getData, saveData, generateId, logActivity, upsertDoc, queryByField, refreshCollection } = global.StorageManager;
+  const {
+    KEYS,
+    getData,
+    saveData,
+    generateId,
+    logActivity,
+    upsertDoc,
+    queryByField,
+    getSupabaseClient,
+    fetchMyProfile,
+    mapProfileToUser
+  } = global.StorageManager;
   const { SESSION_KEYS } = global.APP_CONFIG;
 
   /* ----------------------------------------------------------
@@ -45,6 +56,47 @@
       hour: '2-digit',
       minute: '2-digit'
     });
+  }
+
+  function formatLocalDateLong(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+  }
+
+  function formatLocalTime(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleTimeString(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    });
+  }
+
+  function getAppBaseUrl() {
+    const loc = global.location;
+    if (!loc || !loc.origin || loc.origin === 'null') return '';
+    const cleanPath = (loc.pathname || '/')
+      .replace(/\/(?:student|admin)\/[^/]*$/, '/')
+      .replace(/\/[^/]*\.html$/i, '/');
+    return `${loc.origin}${cleanPath.endsWith('/') ? cleanPath : cleanPath + '/'}`;
+  }
+
+  function getResetRedirectUrl() {
+    return `${getAppBaseUrl()}reset-password.html`;
+  }
+
+  function matchesStudentId(recordUserId, student) {
+    if (!recordUserId || !student) return false;
+    return String(recordUserId) === String(student.id) ||
+      Boolean(student.legacyUserId && String(recordUserId) === String(student.legacyUserId));
   }
 
   function formatDuration(seconds) {
@@ -334,73 +386,136 @@
     return { ok: true, admin: newAdmin };
   }
 
+  function setAdminSession(adminObj) {
+    const session = {
+      id: adminObj.id,
+      name: adminObj.name || adminObj.fullName || 'Administrator',
+      email: (adminObj.email || '').toLowerCase(),
+      username: adminObj.username || (adminObj.email || '').split('@')[0],
+      role: 'Platform Administrator',
+      loggedInAt: new Date().toISOString()
+    };
+    sessionStorage.setItem(SESSION_KEYS.ADMIN_SESSION, JSON.stringify(session));
+    return session;
+  }
+
   async function registerAdminAsync({ fullName, email, username, department, password, confirmPassword }) {
     const v = validateAdminRegistration({ fullName, email, username, password, confirmPassword });
     if (!v.ok) return v;
 
+    const cleanDept = (department || 'Administration').trim() || 'Administration';
+
     try {
-      const [cloudEmailHits, cloudUserHits] = await Promise.all([
-        queryByField(KEYS.ADMIN, 'email', v.cleanEmail),
-        queryByField(KEYS.ADMIN, 'username', v.cleanUsername)
-      ]);
-      const admins = getAdminsList();
-      if (cloudEmailHits.length > 0 || admins.some((a) => (a.email || '').toLowerCase() === v.cleanEmail)) {
-        return { ok: false, error: 'An administrator account with this email already exists.' };
-      }
-      if (cloudUserHits.length > 0 || admins.some((a) => (a.username || '').toLowerCase() === v.cleanUsername)) {
-        return { ok: false, error: 'This admin username is already taken.' };
-      }
+      const sb = await getSupabaseClient();
+      if (sb && sb.auth) {
+        const { data: authData, error: signUpErr } = await sb.auth.signUp({
+          email: v.cleanEmail,
+          password,
+          options: {
+            data: { full_name: v.cleanName, department: cleanDept, username: v.cleanUsername },
+            emailRedirectTo: `${getAppBaseUrl()}admin/dashboard.html`
+          }
+        });
 
-      const newAdmin = {
-        id: generateId('ADM'),
-        name: v.cleanName,
-        email: v.cleanEmail,
-        username: v.cleanUsername,
-        department: (department || 'Administration').trim(),
-        password,
-        role: 'Platform Administrator',
-        createdAt: new Date().toISOString()
-      };
+        if (signUpErr) {
+          if (/already registered/i.test(signUpErr.message || '')) {
+            return { ok: false, error: 'An administrator account with this email already exists. Please sign in on Admin Login.' };
+          }
+          return { ok: false, error: signUpErr.message || 'Unable to create admin account.' };
+        }
 
-      await upsertDoc(KEYS.ADMIN, newAdmin);
-      logActivity('admin', `New administrator registered: ${newAdmin.name} (${newAdmin.email})`, newAdmin.name);
-      return { ok: true, admin: newAdmin };
+        if (authData && authData.session && authData.user) {
+          const { error: claimErr } = await sb.rpc('claim_admin_access', {
+            p_full_name: v.cleanName,
+            p_department: cleanDept
+          });
+          if (claimErr) {
+            await sb.auth.signOut().catch(() => {});
+            return { ok: false, error: claimErr.message || 'Admin authorization denied.' };
+          }
+          const newAdmin = {
+            id: authData.user.id,
+            name: v.cleanName,
+            email: v.cleanEmail,
+            username: v.cleanUsername,
+            department: cleanDept,
+            role: 'Platform Administrator',
+            createdAt: authData.user.created_at || new Date().toISOString()
+          };
+          await upsertDoc(KEYS.ADMIN, newAdmin).catch(() => {});
+          return { ok: true, admin: newAdmin };
+        }
+
+        return {
+          ok: true,
+          needsEmailConfirm: true,
+          admin: { email: v.cleanEmail, name: v.cleanName }
+        };
+      }
     } catch (err) {
-      return { ok: false, error: err.message || 'Unable to save admin account to cloud database.' };
+      return { ok: false, error: err.message || 'Unable to register admin account.' };
     }
+
+    return registerAdmin({ fullName, email, username, department: cleanDept, password, confirmPassword });
   }
 
   async function loginAdminAsync(identifier, password, rememberMe = false) {
-    try {
-      const idNorm = (identifier || '').trim().toLowerCase();
-      if (idNorm) {
-        const field = idNorm.includes('@') ? 'email' : 'username';
-        await queryByField(KEYS.ADMIN, field, idNorm);
-      }
-    } catch {
-      // fall back to local cache if query fails
+    const idNorm = (identifier || '').trim().toLowerCase();
+    if (!idNorm || !password) {
+      return { ok: false, error: 'Please enter your admin email and password.' };
     }
+
+    try {
+      const sb = await getSupabaseClient();
+      if (sb && sb.auth) {
+        if (!idNorm.includes('@')) {
+          return { ok: false, error: 'Please sign in using your registered Admin Email ID.' };
+        }
+        const { data: authData, error: signInErr } = await sb.auth.signInWithPassword({
+          email: idNorm,
+          password
+        });
+        if (signInErr) {
+          return { ok: false, error: signInErr.message || 'Invalid administrator email or password.' };
+        }
+
+        let profile = await fetchMyProfile(authData.user.id);
+        if (!profile || profile.role !== 'admin') {
+          const { data: claimed, error: claimErr } = await sb.rpc('claim_admin_access', {
+            p_full_name: authData.user.user_metadata?.full_name || null,
+            p_department: authData.user.user_metadata?.department || 'Administration'
+          });
+          if (claimErr) {
+            await sb.auth.signOut().catch(() => {});
+            return { ok: false, error: 'This account does not have Administrator privileges.' };
+          }
+          profile = claimed;
+        }
+
+        if (profile.account_status === 'Inactive' || profile.account_status === 'Suspended') {
+          await sb.auth.signOut().catch(() => {});
+          return { ok: false, error: `Your admin account is marked as ${profile.account_status}.` };
+        }
+
+        const settings = getData(KEYS.SETTINGS, {});
+        saveData(KEYS.SETTINGS, { ...settings, rememberedAdmin: rememberMe ? idNorm : '' });
+        const session = setAdminSession({
+          id: profile.id,
+          name: profile.full_name,
+          email: profile.email,
+          username: idNorm.split('@')[0]
+        });
+        return { ok: true, admin: session };
+      }
+    } catch (err) {
+      return { ok: false, error: err.message || 'Unable to sign in.' };
+    }
+
     return loginAdmin(identifier, password, rememberMe);
   }
 
-  async function resetAdminPasswordAsync(email, newPassword) {
-    const cleanEmail = (email || '').trim().toLowerCase();
-    if (!newPassword || newPassword.length < 6) {
-      return { ok: false, error: 'New password must be at least 6 characters.' };
-    }
-    try {
-      await queryByField(KEYS.ADMIN, 'email', cleanEmail);
-      const admins = getAdminsList();
-      const idx = admins.findIndex((a) => (a.email || '').toLowerCase() === cleanEmail);
-      if (idx === -1) {
-        return { ok: false, error: 'No administrator account found with that email address.' };
-      }
-      const updated = { ...admins[idx], password: newPassword };
-      await upsertDoc(KEYS.ADMIN, updated);
-      return { ok: true };
-    } catch (err) {
-      return { ok: false, error: err.message || 'Failed to update admin password.' };
-    }
+  async function resetAdminPasswordAsync(email) {
+    return requestPasswordResetAsync(email);
   }
 
   function loginAdmin(identifier, password, rememberMe = false) {
@@ -456,7 +571,12 @@
 
   function logoutAdmin(redirectPath = 'login.html') {
     sessionStorage.removeItem(SESSION_KEYS.ADMIN_SESSION);
-    window.location.href = redirectPath;
+    Promise.resolve(getSupabaseClient())
+      .then((sb) => sb && sb.auth && sb.auth.signOut())
+      .catch(() => {})
+      .finally(() => {
+        window.location.href = redirectPath;
+      });
   }
 
   function requireAdminAuth(redirectPath = 'login.html') {
@@ -513,32 +633,281 @@
     return { ok: true, user: newUser };
   }
 
+  const DUPLICATE_EMAIL_MSG = 'An account with this email address already exists. Please log in to continue.';
+
+  function setStudentSession(user) {
+    const session = {
+      id: user.id,
+      participantCode: user.participantCode || user.participant_code || user.id,
+      fullName: user.fullName || user.full_name || 'Student',
+      email: (user.email || '').toLowerCase(),
+      department: user.department || 'General',
+      avatar: user.avatar || user.avatar_data || user.avatar_url || '',
+      registrationMethod: user.registrationMethod || user.registration_method || 'Email & Password',
+      createdAt: user.createdAt || user.created_at || user.registrationDate || new Date().toISOString(),
+      registrationDate: user.registrationDate || user.createdAt || user.created_at || new Date().toISOString(),
+      legacyUserId: user.legacyUserId || user.legacy_user_id || null,
+      status: user.status || user.account_status || 'Active',
+      loggedInAt: new Date().toISOString()
+    };
+    const serialized = JSON.stringify(session);
+    sessionStorage.setItem(SESSION_KEYS.STUDENT_SESSION, serialized);
+    localStorage.setItem(PERSISTED_STUDENT_KEY, serialized);
+
+    // Cache self user cleanly in localStorage for offline/UI reads
+    const users = getData(KEYS.USERS, []);
+    const merged = [session, ...users.filter((u) => u && u.id !== session.id)];
+    try {
+      localStorage.setItem(KEYS.USERS, JSON.stringify(merged));
+    } catch {
+      // ignore storage quota errors
+    }
+    return session;
+  }
+
   async function registerStudentAsync({ fullName, email, password, confirmPassword, department }) {
     const v = validateStudentRegistration({ fullName, email, password, confirmPassword });
     if (!v.ok) return v;
 
+    const cleanDept = (department || '').trim();
+    if (!cleanDept) {
+      return { ok: false, error: 'Please enter or select your department.' };
+    }
+
     try {
-      const cloudMatches = await queryByField(KEYS.USERS, 'email', v.cleanEmail);
-      const users = getData(KEYS.USERS, []);
-      if (cloudMatches.length > 0 || users.some((u) => (u.email || '').toLowerCase() === v.cleanEmail)) {
-        return { ok: false, error: 'An account with this email is already registered.' };
+      const sb = await getSupabaseClient();
+      if (sb && sb.auth) {
+        // 1. Check duplicate across auth.users, profiles, and legacy mcq_users (Google & Email/Password)
+        try {
+          const { data: dupInfo } = await sb.rpc('check_email_registration', { check_email: v.cleanEmail });
+          if (dupInfo && dupInfo.exists) {
+            return {
+              ok: false,
+              duplicate: true,
+              registrationMethod: dupInfo.registration_method || null,
+              error: DUPLICATE_EMAIL_MSG
+            };
+          }
+        } catch {
+          // Proceed to signUp if check_email_registration RPC not migrated yet
+        }
+
+        // 2. Register in Supabase Auth
+        const { data: authData, error: signUpErr } = await sb.auth.signUp({
+          email: v.cleanEmail,
+          password,
+          options: {
+            data: { full_name: v.cleanName, department: cleanDept },
+            emailRedirectTo: `${getAppBaseUrl()}student/dashboard.html`
+          }
+        });
+
+        if (signUpErr) {
+          if (/already registered|already exists/i.test(signUpErr.message || '')) {
+            return { ok: false, duplicate: true, error: DUPLICATE_EMAIL_MSG };
+          }
+          return { ok: false, error: signUpErr.message || 'Unable to register account.' };
+        }
+
+        // Supabase returns empty identities array when email already exists and confirmation is enabled
+        if (authData && authData.user && Array.isArray(authData.user.identities) && authData.user.identities.length === 0) {
+          return { ok: false, duplicate: true, error: DUPLICATE_EMAIL_MSG };
+        }
+
+        if (authData && authData.session && authData.user) {
+          const { data: insertedRows, error: profErr } = await sb
+            .from('profiles')
+            .insert({
+              id: authData.user.id,
+              full_name: v.cleanName,
+              email: v.cleanEmail,
+              department: cleanDept,
+              registration_method: 'Email & Password',
+              account_status: 'Active',
+              role: 'student'
+            })
+            .select('*')
+            .limit(1);
+
+          if (profErr) {
+            if (profErr.code === '23505') {
+              return { ok: false, duplicate: true, error: DUPLICATE_EMAIL_MSG };
+            }
+            return { ok: false, error: profErr.message || 'Account created, but failed to save participant profile.' };
+          }
+
+          const mapped = mapProfileToUser(insertedRows[0]);
+          const sessUser = setStudentSession(mapped);
+          return { ok: true, user: sessUser, needsEmailConfirm: false };
+        }
+
+        // Email confirmation enabled in Supabase Auth
+        return {
+          ok: true,
+          needsEmailConfirm: true,
+          user: { fullName: v.cleanName, email: v.cleanEmail, department: cleanDept }
+        };
+      }
+    } catch (err) {
+      return { ok: false, error: err.message || 'Unable to register account in Supabase.' };
+    }
+
+    // Fallback when running without Supabase client (unit tests)
+    const cloudMatches = await queryByField(KEYS.USERS, 'email', v.cleanEmail);
+    if (cloudMatches.length > 0) {
+      return { ok: false, duplicate: true, error: DUPLICATE_EMAIL_MSG };
+    }
+    return registerStudent({ fullName, email, password, confirmPassword, department: cleanDept });
+  }
+
+  async function signInWithGoogleOAuth(redirectTarget = null) {
+    const sb = await getSupabaseClient();
+    if (!sb || !sb.auth) {
+      return { ok: false, error: 'Supabase authentication client is not available.' };
+    }
+    const cleanRedirect =
+      redirectTarget ||
+      `${global.location.origin}${global.location.pathname}`;
+    const { data, error } = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: cleanRedirect,
+        queryParams: { prompt: 'select_account' }
+      }
+    });
+    if (error) {
+      return { ok: false, error: error.message || 'Unable to start Google sign-in.' };
+    }
+    return { ok: true, data };
+  }
+
+  async function completeGoogleAuthCallback() {
+    try {
+      const hash = (global.location && global.location.hash) || '';
+      const search = (global.location && global.location.search) || '';
+      if (/type=recovery/i.test(hash) || /type=recovery/i.test(search)) {
+        return { ok: false, isRecovery: true };
+      }
+      if (/error_description=/i.test(hash) || /error_description=/i.test(search)) {
+        const sp = new URLSearchParams(search || hash.replace(/^#/, '?'));
+        return { ok: false, error: sp.get('error_description') || sp.get('error') || 'Google authentication was cancelled or failed.' };
       }
 
-      const newUser = {
-        id: generateId('STU'),
-        fullName: v.cleanName,
-        email: v.cleanEmail,
-        password,
-        registrationDate: new Date().toISOString(),
-        status: 'Active',
-        department: (department || 'General').trim()
-      };
+      const sb = await getSupabaseClient();
+      if (!sb || !sb.auth) return { ok: false, noSession: true };
 
-      await upsertDoc(KEYS.USERS, newUser);
-      logActivity('user', `New student registered: ${newUser.fullName} (${newUser.email})`, newUser.fullName);
-      return { ok: true, user: newUser };
+      const { data: { session }, error: sessErr } = await sb.auth.getSession();
+      if (sessErr || !session || !session.user) {
+        return { ok: false, noSession: true };
+      }
+
+      const authUser = session.user;
+      const meta = authUser.user_metadata || {};
+      const existingProfile = await fetchMyProfile(authUser.id);
+
+      if (existingProfile) {
+        if (existingProfile.account_status === 'Inactive' || existingProfile.account_status === 'Suspended') {
+          await sb.auth.signOut().catch(() => {});
+          return {
+            ok: false,
+            blocked: true,
+            error: `Your account is currently marked as ${existingProfile.account_status}. Please contact the administrator.`
+          };
+        }
+        const mapped = mapProfileToUser(existingProfile);
+        const sessUser = setStudentSession(mapped);
+        return { ok: true, status: 'existing', user: sessUser };
+      }
+
+      const fullName = (meta.full_name || meta.name || (authUser.email || '').split('@')[0] || 'Student').trim();
+      const email = (authUser.email || '').toLowerCase();
+      const avatarUrl = meta.avatar_url || meta.picture || '';
+
+      // If department was already collected during email confirmation manual signup, create profile immediately
+      if (meta.department && String(meta.department).trim()) {
+        const { data: insertedRows, error: insErr } = await sb
+          .from('profiles')
+          .insert({
+            id: authUser.id,
+            full_name: fullName,
+            email,
+            department: String(meta.department).trim(),
+            avatar_url: avatarUrl || null,
+            account_status: 'Active',
+            role: 'student'
+          })
+          .select('*')
+          .limit(1);
+        if (!insErr && insertedRows && insertedRows[0]) {
+          const sessUser = setStudentSession(mapProfileToUser(insertedRows[0]));
+          return { ok: true, status: 'created', user: sessUser };
+        }
+      }
+
+      return {
+        ok: true,
+        status: 'needs_department',
+        authUser: {
+          id: authUser.id,
+          fullName,
+          email,
+          avatarUrl,
+          createdAt: authUser.created_at
+        }
+      };
     } catch (err) {
-      return { ok: false, error: err.message || 'Unable to register account in cloud database. Please try again.' };
+      return { ok: false, error: err.message || 'Failed to restore Google authentication session.' };
+    }
+  }
+
+  async function completeGoogleProfileRegistration({ fullName, department }) {
+    const cleanName = (fullName || '').trim();
+    const cleanDept = (department || '').trim();
+    if (!cleanName || cleanName.length < 2) {
+      return { ok: false, error: 'Please enter your full name (at least 2 characters).' };
+    }
+    if (!cleanDept) {
+      return { ok: false, error: 'Please select or enter your department to complete registration.' };
+    }
+
+    try {
+      const sb = await getSupabaseClient();
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session || !session.user) {
+        return { ok: false, error: 'Your Google session has expired. Please continue with Google again.' };
+      }
+
+      const authUser = session.user;
+      const meta = authUser.user_metadata || {};
+      const existing = await fetchMyProfile(authUser.id);
+      if (existing) {
+        const sessUser = setStudentSession(mapProfileToUser(existing));
+        return { ok: true, user: sessUser };
+      }
+
+      const { data: insertedRows, error: insErr } = await sb
+        .from('profiles')
+        .insert({
+          id: authUser.id,
+          full_name: cleanName,
+          email: (authUser.email || '').toLowerCase(),
+          department: cleanDept,
+          avatar_url: meta.avatar_url || meta.picture || null,
+          registration_method: 'Google',
+          account_status: 'Active',
+          role: 'student'
+        })
+        .select('*')
+        .limit(1);
+
+      if (insErr) {
+        return { ok: false, error: insErr.message || 'Unable to save participant profile.' };
+      }
+
+      const sessUser = setStudentSession(mapProfileToUser(insertedRows[0]));
+      return { ok: true, user: sessUser };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Failed to save participant profile.' };
     }
   }
 
@@ -563,30 +932,174 @@
       rememberedEmail: rememberMe ? cleanEmail : ''
     });
 
-    const session = {
-      id: user.id,
-      fullName: user.fullName,
-      email: user.email,
-      loggedInAt: new Date().toISOString()
-    };
-    const serialized = JSON.stringify(session);
-    sessionStorage.setItem(SESSION_KEYS.STUDENT_SESSION, serialized);
-    localStorage.setItem(PERSISTED_STUDENT_KEY, serialized);
+    const session = setStudentSession(user);
     logActivity('user', `${user.fullName} signed into Student Portal`, user.fullName);
-    return { ok: true, user };
+    return { ok: true, user: session };
   }
 
   async function loginStudentAsync({ email, password, rememberMe }) {
     const cleanEmail = (email || '').trim().toLowerCase();
-    try {
-      if (cleanEmail) {
-        await queryByField(KEYS.USERS, 'email', cleanEmail);
-      }
-    } catch {
-      // fall back to local cache if transient network issue
+    if (!cleanEmail || !password) {
+      return { ok: false, error: 'Please enter both your email address and password.' };
     }
-    const res = loginStudent({ email: cleanEmail, password, rememberMe });
-    return res;
+
+    try {
+      const sb = await getSupabaseClient();
+      if (sb && sb.auth) {
+        const { data: authData, error: signInErr } = await sb.auth.signInWithPassword({
+          email: cleanEmail,
+          password
+        });
+
+        if (signInErr) {
+          if (/email not confirmed/i.test(signInErr.message || '')) {
+            return { ok: false, error: 'Please verify your email address from the confirmation link sent to your inbox before signing in.' };
+          }
+          try {
+            const { data: dupInfo } = await sb.rpc('check_email_registration', { check_email: cleanEmail });
+            if (dupInfo && dupInfo.exists && dupInfo.registration_method === 'Google') {
+              return {
+                ok: false,
+                error: 'This account was created using Google Sign-In. Please click "Continue with Google" or use Forgot Password to add a password.'
+              };
+            }
+          } catch {
+            // ignore helper error
+          }
+          return { ok: false, error: 'Invalid email address or password. Please check your credentials or use Forgot Password.' };
+        }
+
+        const settings = getData(KEYS.SETTINGS, {});
+        saveData(KEYS.SETTINGS, {
+          ...settings,
+          rememberedEmail: rememberMe ? cleanEmail : ''
+        });
+
+        let profile = await fetchMyProfile(authData.user.id);
+        if (!profile) {
+          const meta = authData.user.user_metadata || {};
+          if (meta.department && String(meta.department).trim()) {
+            const { data: insertedRows } = await sb
+              .from('profiles')
+              .insert({
+                id: authData.user.id,
+                full_name: meta.full_name || meta.name || cleanEmail.split('@')[0],
+                email: cleanEmail,
+                department: String(meta.department).trim(),
+                avatar_url: meta.avatar_url || meta.picture || null,
+                account_status: 'Active',
+                role: 'student'
+              })
+              .select('*')
+              .limit(1);
+            profile = insertedRows && insertedRows[0] ? insertedRows[0] : null;
+          }
+          if (!profile) {
+            return { ok: true, needsProfileCompletion: true };
+          }
+        }
+
+        if (profile.account_status === 'Inactive' || profile.account_status === 'Suspended') {
+          await sb.auth.signOut().catch(() => {});
+          return {
+            ok: false,
+            error: `Your account is currently marked as ${profile.account_status}. Please contact the administrator.`
+          };
+        }
+
+        const sessUser = setStudentSession(mapProfileToUser(profile));
+        return { ok: true, user: sessUser };
+      }
+    } catch (err) {
+      return { ok: false, error: err.message || 'Unable to sign in right now.' };
+    }
+
+    return loginStudent({ email: cleanEmail, password, rememberMe });
+  }
+
+  async function requestPasswordResetAsync(email) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { ok: false, error: 'Please enter a valid email address.' };
+    }
+    try {
+      const sb = await getSupabaseClient();
+      if (!sb || !sb.auth) {
+        return { ok: false, error: 'Supabase authentication is not connected.' };
+      }
+      const { error } = await sb.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: getResetRedirectUrl()
+      });
+      if (error) {
+        return { ok: false, error: error.message || 'Unable to send password recovery email.' };
+      }
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Failed to send password reset email.' };
+    }
+  }
+
+  async function updateRecoveryPasswordAsync(newPassword) {
+    if (!newPassword || newPassword.length < 6) {
+      return { ok: false, error: 'Password must be at least 6 characters.' };
+    }
+    try {
+      const sb = await getSupabaseClient();
+      if (!sb || !sb.auth) {
+        return { ok: false, error: 'Supabase authentication is not connected.' };
+      }
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) {
+        return { ok: false, error: 'Your password recovery session is missing or expired. Please request a new reset link.' };
+      }
+      const { error } = await sb.auth.updateUser({ password: newPassword });
+      if (error) {
+        return { ok: false, error: error.message || 'Failed to update password.' };
+      }
+      await sb.auth.signOut().catch(() => {});
+      sessionStorage.removeItem(SESSION_KEYS.STUDENT_SESSION);
+      localStorage.removeItem(PERSISTED_STUDENT_KEY);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Failed to update password.' };
+    }
+  }
+
+  function logoutStudent(redirectPath = 'login.html') {
+    sessionStorage.removeItem(SESSION_KEYS.STUDENT_SESSION);
+    localStorage.removeItem(PERSISTED_STUDENT_KEY);
+    Promise.resolve(getSupabaseClient())
+      .then((sb) => sb && sb.auth && sb.auth.signOut())
+      .catch(() => {})
+      .finally(() => {
+        window.location.href = redirectPath;
+      });
+  }
+
+  function renderAvatarHtml(userOrSession, sizeClass = 'w-9 h-9', textClass = 'text-xs') {
+    const name = userOrSession ? (userOrSession.fullName || userOrSession.name || 'User') : 'User';
+    const initials = name
+      .split(' ')
+      .filter(Boolean)
+      .map((n) => n[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() || 'U';
+
+    const av = userOrSession && (userOrSession.avatar || userOrSession.avatarUrl);
+    if (av && (String(av).startsWith('data:image/') || /^https?:\/\//i.test(String(av)))) {
+      return `
+        <div class="${sizeClass} rounded-full overflow-hidden ring-2 ring-indigo-500/20 bg-slate-100 dark:bg-slate-800 shrink-0">
+          <img src="${escapeHtml(av)}" referrerpolicy="no-referrer" alt="${escapeHtml(name)}" class="w-full h-full object-cover" />
+        </div>
+      `;
+    }
+
+    return `
+      <div class="${sizeClass} rounded-full bg-gradient-to-br from-indigo-600 to-blue-600 text-white font-bold ${textClass} flex items-center justify-center shrink-0">
+        ${escapeHtml(initials)}
+      </div>
+    `;
   }
 
   function resetStudentPassword(email, newPassword) {
@@ -602,57 +1115,6 @@
     users[idx].password = newPassword;
     saveData(KEYS.USERS, users);
     return { ok: true };
-  }
-
-  async function resetStudentPasswordAsync(email, newPassword) {
-    const cleanEmail = (email || '').trim().toLowerCase();
-    if (!newPassword || newPassword.length < 6) {
-      return { ok: false, error: 'New password must be at least 6 characters.' };
-    }
-    try {
-      await queryByField(KEYS.USERS, 'email', cleanEmail);
-      const users = getData(KEYS.USERS, []);
-      const idx = users.findIndex((u) => (u.email || '').toLowerCase() === cleanEmail);
-      if (idx === -1) {
-        return { ok: false, error: 'No student account found with that email address.' };
-      }
-      const updated = { ...users[idx], password: newPassword };
-      await upsertDoc(KEYS.USERS, updated);
-      return { ok: true };
-    } catch (err) {
-      return { ok: false, error: err.message || 'Failed to update password.' };
-    }
-  }
-
-  function logoutStudent(redirectPath = 'login.html') {
-    sessionStorage.removeItem(SESSION_KEYS.STUDENT_SESSION);
-    localStorage.removeItem(PERSISTED_STUDENT_KEY);
-    window.location.href = redirectPath;
-  }
-
-  function renderAvatarHtml(userOrSession, sizeClass = 'w-9 h-9', textClass = 'text-xs') {
-    const name = userOrSession ? (userOrSession.fullName || userOrSession.name || 'User') : 'User';
-    const initials = name
-      .split(' ')
-      .filter(Boolean)
-      .map((n) => n[0])
-      .join('')
-      .slice(0, 2)
-      .toUpperCase() || 'U';
-
-    if (userOrSession && userOrSession.avatar && String(userOrSession.avatar).startsWith('data:image/')) {
-      return `
-        <div class="${sizeClass} rounded-full overflow-hidden ring-2 ring-indigo-500/20 bg-slate-100 dark:bg-slate-800 shrink-0">
-          <img src="${userOrSession.avatar}" alt="${escapeHtml(name)}" class="w-full h-full object-cover" />
-        </div>
-      `;
-    }
-
-    return `
-      <div class="${sizeClass} rounded-full bg-gradient-to-br from-indigo-600 to-blue-600 text-white font-bold ${textClass} flex items-center justify-center shrink-0">
-        ${escapeHtml(initials)}
-      </div>
-    `;
   }
 
   function requireStudentAuth(redirectPath = 'login.html') {
@@ -801,17 +1263,12 @@
 
     if (topbarEl) {
       const cloudState = global.StorageManager.getCloudStatus ? global.StorageManager.getCloudStatus() : { connected: false };
-      const cloudLabel = cloudState.fallbackActive
-        ? 'Supabase Fallback Active'
-        : cloudState.provider === 'supabase'
-          ? 'Cloud Synced (Supabase)'
-          : 'Cloud Synced (Firebase)';
       const adminStatusPill = cloudState.connected
-        ? `<span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${cloudState.fallbackActive ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-200/70 dark:border-amber-500/30' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/30'}">
-              <span class="w-1.5 h-1.5 rounded-full ${cloudState.fallbackActive ? 'bg-amber-500' : 'bg-emerald-500'} animate-pulse"></span>
-              ${cloudLabel}
+        ? `<span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Cloud Synced (Supabase)
             </span>`
-        : `<a href="dashboard.html#cloud-sync" title="Configure Cloud Sync (Supabase or Firebase) for multi-device access" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-200/70 dark:border-amber-500/30 hover:bg-amber-100 transition">
+        : `<a href="dashboard.html#cloud-sync" title="Configure Supabase Cloud Sync for multi-device access" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-200/70 dark:border-amber-500/30 hover:bg-amber-100 transition">
               <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
               Local Browser Only
             </a>`;
@@ -961,8 +1418,13 @@
     escapeHtml,
     formatDate,
     formatDateTime,
+    formatLocalDateLong,
+    formatLocalTime,
     formatDuration,
     timeAgo,
+    getAppBaseUrl,
+    getResetRedirectUrl,
+    matchesStudentId,
     initTheme,
     toggleTheme,
     applyTheme,
@@ -972,7 +1434,9 @@
     hideLoading,
     getAdminsList,
     getAdminSession,
+    setAdminSession,
     getStudentSession,
+    setStudentSession,
     registerAdmin,
     registerAdminAsync,
     loginAdmin,
@@ -983,10 +1447,15 @@
     requireAdminAuth,
     registerStudent,
     registerStudentAsync,
+    signInWithGoogleOAuth,
+    completeGoogleAuthCallback,
+    completeGoogleProfileRegistration,
     loginStudent,
     loginStudentAsync,
+    requestPasswordResetAsync,
+    updateRecoveryPasswordAsync,
     resetStudentPassword,
-    resetStudentPasswordAsync,
+    resetStudentPasswordAsync: requestPasswordResetAsync,
     resetDemoStudentPassword: resetStudentPassword,
     logoutStudent,
     requireStudentAuth,
