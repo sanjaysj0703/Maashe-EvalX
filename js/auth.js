@@ -417,8 +417,13 @@
           }
         });
 
-        if (signUpErr) {
-          if (/already registered/i.test(signUpErr.message || '')) {
+        if (signUpErr || (authData && authData.user && Array.isArray(authData.user.identities) && authData.user.identities.length === 0)) {
+          if (!signUpErr || /already registered|already exists/i.test(signUpErr.message || '')) {
+            // If account already exists in auth.users (e.g. interrupted activation), verify password & claim admin access
+            const loginTry = await loginAdminAsync(v.cleanEmail, password, false);
+            if (loginTry.ok) {
+              return { ok: true, admin: loginTry.admin };
+            }
             return { ok: false, error: 'An administrator account with this email already exists. Please sign in on Admin Login.' };
           }
           return { ok: false, error: signUpErr.message || 'Unable to create admin account.' };
@@ -583,6 +588,16 @@
     const session = getAdminSession();
     if (!session) {
       window.location.href = redirectPath;
+      return null;
+    }
+    if (
+      global.StorageManager.isCloudConfigured &&
+      global.StorageManager.isCloudConfigured() &&
+      global.StorageManager.hasVerifiedAdminSession &&
+      !global.StorageManager.hasVerifiedAdminSession()
+    ) {
+      sessionStorage.removeItem(SESSION_KEYS.ADMIN_SESSION);
+      window.location.href = `${redirectPath}${redirectPath.includes('?') ? '&' : '?'}reauth=1`;
       return null;
     }
     return session;

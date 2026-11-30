@@ -51,6 +51,7 @@
   let cloudEnabled = false;
   let cloudReady = false;
   let activitiesHydrated = false;
+  let verifiedAdminSession = false;
   let cloudError = null;
   let readyPromise = null;
   const memorySnapshots = {};
@@ -462,6 +463,7 @@
 
     nextArr.forEach((item) => {
       if (!item || !item.id) return;
+      if (key === KEYS.USERS && item._source === 'profiles') return;
       const serialized = JSON.stringify(item);
       if (prevMap.get(item.id) !== serialized) {
         trackWrite(
@@ -472,8 +474,14 @@
       }
     });
 
-    prevMap.forEach((_, oldId) => {
+    prevMap.forEach((oldSerialized, oldId) => {
       if (!nextMap.has(oldId)) {
+        try {
+          const oldObj = JSON.parse(oldSerialized);
+          if (key === KEYS.USERS && oldObj && oldObj._source === 'profiles') return;
+        } catch {
+          // ignore
+        }
         trackWrite(
           deleteDocFromCloud(key, oldId).catch((err) => {
             console.error(`Cloud delete error (${key}/${oldId}):`, err);
@@ -1005,6 +1013,13 @@
                   }
                 }
               } else if (CLOUD_ARRAY_KEYS.includes(changedCol)) {
+                if (changedCol === KEYS.USERS) {
+                  await refreshCollection(KEYS.USERS);
+                  if (typeof global.dispatchEvent === 'function') {
+                    global.dispatchEvent(new CustomEvent('cloudsync', { detail: { key: KEYS.USERS } }));
+                  }
+                  return;
+                }
                 const nextItems = await sbGetAll(changedCol);
                 const prevJson = JSON.stringify(memorySnapshots[changedCol] || []);
                 const nextJson = JSON.stringify(nextItems);
@@ -1078,6 +1093,7 @@
     }
 
     const isAdmin = Boolean(myProfile && myProfile.role === 'admin');
+    verifiedAdminSession = isAdmin;
 
     await Promise.all(
       CLOUD_ARRAY_KEYS.map(async (key) => {
@@ -1094,7 +1110,7 @@
             if (Array.isArray(localItems) && localItems.length > 0 && isAdmin) {
               await sbUpsertMany(key, localItems);
               memorySnapshots[key] = localItems.map((i) => ({ ...i }));
-            } else if (!session || isAdmin) {
+            } else if (isAdmin) {
               applyCloudSnapshot(key, []);
             }
           }
@@ -1320,6 +1336,10 @@
   function saveCloudModeOverride() {}
   function clearCloudModeOverride() {}
 
+  function hasVerifiedAdminSession() {
+    return verifiedAdminSession;
+  }
+
   global.StorageManager = {
     KEYS,
     saveData,
@@ -1336,6 +1356,7 @@
     importBackupJSON,
     isCloudConfigured,
     getCloudStatus,
+    hasVerifiedAdminSession,
     getSupabaseClient,
     callRpc,
     fetchMyProfile,

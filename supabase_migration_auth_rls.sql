@@ -168,7 +168,7 @@ BEGIN
   END IF;
 
   v_provider := lower(COALESCE(v_app_meta->>'provider', ''));
-  v_providers := lower(COALESCE(v_app_meta->'providers'::text, ''));
+  v_providers := lower(COALESCE(v_app_meta->>'providers', ''));
   IF v_provider = 'google' OR v_providers LIKE '%google%' THEN
     NEW.registration_method := 'Google';
   ELSE
@@ -176,7 +176,7 @@ BEGIN
   END IF;
 
   -- Prevent client-side privilege escalation on registration
-  IF auth.uid() IS NOT NULL AND NOT public.is_maashe_admin() THEN
+  IF auth.uid() IS NOT NULL AND NOT public.is_maashe_admin() AND current_setting('app.claiming_admin', true) IS DISTINCT FROM 'on' THEN
     NEW.role := 'student';
     NEW.account_status := 'Active';
   ELSE
@@ -220,7 +220,7 @@ BEGIN
   NEW.updated_at := now();
 
   -- Non-admins cannot alter department, account_status, role, or legacy linkage
-  IF auth.uid() IS NOT NULL AND NOT public.is_maashe_admin() THEN
+  IF auth.uid() IS NOT NULL AND NOT public.is_maashe_admin() AND current_setting('app.claiming_admin', true) IS DISTINCT FROM 'on' THEN
     NEW.department := OLD.department;
     NEW.account_status := OLD.account_status;
     NEW.role := OLD.role;
@@ -270,7 +270,7 @@ BEGIN
   LIMIT 1;
 
   IF FOUND THEN
-    IF lower(COALESCE(v_meta->>'provider', '')) = 'google' OR lower(COALESCE(v_meta->'providers'::text, '')) LIKE '%google%' THEN
+    IF lower(COALESCE(v_meta->>'provider', '')) = 'google' OR lower(COALESCE(v_meta->>'providers', '')) LIKE '%google%' THEN
       v_method := 'Google';
     ELSE
       v_method := 'Email & Password';
@@ -336,6 +336,8 @@ BEGIN
     RAISE EXCEPTION 'Unauthorized: Only an existing administrator can grant admin access.';
   END IF;
 
+  PERFORM set_config('app.claiming_admin', 'on', true);
+
   INSERT INTO public.profiles (
     id, participant_code, full_name, email, department, registration_method, account_status, role, created_at, updated_at
   )
@@ -358,6 +360,8 @@ BEGIN
         department = COALESCE(NULLIF(trim(p_department), ''), public.profiles.department),
         updated_at = now()
   RETURNING * INTO v_profile;
+
+  PERFORM set_config('app.claiming_admin', 'off', true);
 
   RETURN to_jsonb(v_profile);
 END;
