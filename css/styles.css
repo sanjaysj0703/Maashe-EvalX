@@ -174,3 +174,87 @@ h1, h2, h3, .font-display {
 .pw-toggle-btn.is-visible .pw-eye-pupil {
   transform: scale(1.18);
 }
+
+/* ----------------------------------------------------------
+ * Live Quiz Animations & Reduced-Motion Accessibility
+ * ---------------------------------------------------------- */
+@keyframes quizCountdownPop {
+  0% { opacity: 0; transform: scale(0.45); }
+  55% { opacity: 1; transform: scale(1.14); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes quizQuestionEnter {
+  0% { opacity: 0; transform: translateY(14px) scale(0.985); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes quizTimerUrgent {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+@keyframes quizRevealGlow {
+  0% { transform: scale(0.98); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+  60% { transform: scale(1.015); box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+@keyframes quizPodiumCelebrate {
+  0% { opacity: 0; transform: translateY(12px) scale(0.96); }
+  70% { opacity: 1; transform: translateY(-2px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.quiz-countdown-pop {
+  animation: quizCountdownPop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.quiz-question-enter {
+  animation: quizQuestionEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.quiz-option-btn {
+  transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.quiz-option-btn:not(:disabled):hover {
+  transform: translateY(-2px);
+}
+
+.quiz-option-btn:not(:disabled):active {
+  transform: scale(0.985);
+}
+
+.quiz-option-btn:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
+}
+
+.quiz-timer-urgent {
+  animation: quizTimerUrgent 0.7s ease-in-out infinite;
+}
+
+.quiz-reveal-correct {
+  animation: quizRevealGlow 0.55s ease-out both;
+}
+
+.quiz-podium-celebrate {
+  animation: quizPodiumCelebrate 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quiz-countdown-pop,
+  .quiz-question-enter,
+  .quiz-timer-urgent,
+  .quiz-reveal-correct,
+  .quiz-podium-celebrate {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .quiz-option-btn:not(:disabled):hover,
+  .quiz-option-btn:not(:disabled):active {
+    transform: none !important;
+  }
+}

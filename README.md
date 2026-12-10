@@ -75,6 +75,7 @@ Exam Portal/
 ├── README.md
 ├── supabase_schema.sql
 ├── supabase_migration_auth_rls.sql # Profiles table, triggers, RLS policies & exam grading RPCs
+├── supabase_migration_quiz.sql     # Live Quiz RLS policies & synchronized RPCs (3-2-1 countdown, Top 3 scoring)
 ├── assets/
 │   └── images/
 │       └── logo.svg

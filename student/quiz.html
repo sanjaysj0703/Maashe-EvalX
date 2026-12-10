@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Quizzes — MAASHE EvalX Student</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../js/config.js"></script>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen antialiased">
+  <div class="flex min-h-screen">
+    <aside id="app-sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 -translate-x-full lg:translate-x-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-transform duration-200 shrink-0"></aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header id="app-topbar" class="sticky top-0 z-20 glass-nav bg-white/85 dark:bg-slate-950/85 border-b border-slate-200 dark:border-slate-800"></header>
+
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
+        <!-- Join by Quiz Code -->
+        <section id="quiz-join-section" class="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-100">
+              <i data-lucide="zap" class="w-3.5 h-3.5"></i> Live Quiz Arena
+            </div>
+            <h2 class="font-display font-extrabold text-xl">Join a Live Quiz with Enrollment Code</h2>
+            <p class="text-xs text-indigo-100">Enter the quiz code shared by your instructor to enter the live lobby.</p>
+          </div>
+          <form id="quiz-enroll-form" class="flex items-center gap-2 w-full md:w-auto">
+            <input type="text" id="quiz-code-input" required placeholder="e.g., QZ-ABC123" class="flex-1 md:w-52 px-4 py-2.5 rounded-xl bg-white/95 text-slate-900 font-mono font-bold text-sm uppercase placeholder:normal-case placeholder:font-sans outline-none focus:ring-2 focus:ring-amber-300" />
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-bold text-sm transition shrink-0">
+              Join Quiz
+            </button>
+          </form>
+        </section>
+
+        <!-- Active Live Quiz Player Stage (hidden until a quiz is selected) -->
+        <section id="student-live-stage" class="hidden"></section>
+
+        <!-- Available & Enrolled Quizzes List -->
+        <section id="student-quizzes-list-section" class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display font-bold text-base text-slate-900 dark:text-white">Available & Enrolled Live Quizzes</h3>
+            <span id="student-quiz-count" class="text-xs font-semibold text-slate-500"></span>
+          </div>
+          <div id="student-quizzes-grid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/storage.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/live-quiz-student.js"></script>
+</body>
+</html>

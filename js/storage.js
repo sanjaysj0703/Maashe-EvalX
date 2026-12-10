@@ -17,7 +17,11 @@
     KEYS.QUESTIONS,
     KEYS.ENROLLMENTS,
     KEYS.RESULTS,
-    KEYS.RETAKE_REQUESTS
+    KEYS.RETAKE_REQUESTS,
+    KEYS.QUIZZES,
+    KEYS.QUIZ_QUESTIONS,
+    KEYS.QUIZ_ENROLLMENTS,
+    KEYS.QUIZ_ANSWERS
   ];
   const LOCAL_CLOUD_OVERRIDE_KEY = 'mcq_firebase_config_override';
   const LOCAL_SUPABASE_OVERRIDE_KEY = 'mcq_supabase_config_override';
@@ -590,6 +594,10 @@
       if (!localStorage.getItem(KEYS.RESULTS)) saveLocalOnly(KEYS.RESULTS, []);
       if (!localStorage.getItem(KEYS.EXAM_SESSIONS)) saveLocalOnly(KEYS.EXAM_SESSIONS, []);
       if (!localStorage.getItem(KEYS.RETAKE_REQUESTS)) saveLocalOnly(KEYS.RETAKE_REQUESTS, []);
+      if (KEYS.QUIZZES && !localStorage.getItem(KEYS.QUIZZES)) saveLocalOnly(KEYS.QUIZZES, []);
+      if (KEYS.QUIZ_QUESTIONS && !localStorage.getItem(KEYS.QUIZ_QUESTIONS)) saveLocalOnly(KEYS.QUIZ_QUESTIONS, []);
+      if (KEYS.QUIZ_ENROLLMENTS && !localStorage.getItem(KEYS.QUIZ_ENROLLMENTS)) saveLocalOnly(KEYS.QUIZ_ENROLLMENTS, []);
+      if (KEYS.QUIZ_ANSWERS && !localStorage.getItem(KEYS.QUIZ_ANSWERS)) saveLocalOnly(KEYS.QUIZ_ANSWERS, []);
       return false;
     }
 
@@ -1097,8 +1105,8 @@
 
     await Promise.all(
       CLOUD_ARRAY_KEYS.map(async (key) => {
-        // Under strict RLS, non-admins cannot read raw mcq_questions, mcq_users, or mcq_admin
-        if (!isAdmin && session && (key === KEYS.QUESTIONS || key === KEYS.USERS || key === KEYS.ADMIN)) {
+        // Under strict RLS, non-admins cannot read raw mcq_questions, mcq_quiz_questions, mcq_users, or mcq_admin
+        if (!isAdmin && session && (key === KEYS.QUESTIONS || key === KEYS.QUIZ_QUESTIONS || key === KEYS.USERS || key === KEYS.ADMIN)) {
           return;
         }
         try {

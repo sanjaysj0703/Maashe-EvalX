@@ -11,48 +11,54 @@
   const { KEYS, getData, saveData, generateId, logActivity } = global.StorageManager;
   const { requireAdminAuth, renderPortalShell, escapeHtml, showToast, showConfirm } = global.AuthUI;
 
+  const urlParams = new URLSearchParams(window.location.search);
+  const isQuizMode = urlParams.get('mode') === 'quiz' || Boolean(urlParams.get('quizId'));
+  const PARENT_STORAGE_KEY = isQuizMode ? KEYS.QUIZZES : KEYS.ASSESSMENTS;
+  const QUESTION_STORAGE_KEY = isQuizMode ? KEYS.QUIZ_QUESTIONS : KEYS.QUESTIONS;
+  const PARENT_ID_FIELD = isQuizMode ? 'quizId' : 'assessmentId';
+  const ITEM_LABEL = isQuizMode ? 'quiz' : 'assessment';
+
   let activeAssessmentId = '';
 
   function getSelectedAssessment() {
-    const assessments = getData(KEYS.ASSESSMENTS, []);
-    return assessments.find((a) => a.id === activeAssessmentId) || null;
+    const parents = getData(PARENT_STORAGE_KEY, []);
+    return parents.find((a) => a.id === activeAssessmentId) || null;
   }
 
-  function getAssessmentQuestions(assessmentId) {
-    return getData(KEYS.QUESTIONS, [])
-      .filter((q) => q.assessmentId === assessmentId)
+  function getAssessmentQuestions(parentId) {
+    return getData(QUESTION_STORAGE_KEY, [])
+      .filter((q) => q[PARENT_ID_FIELD] === parentId)
       .sort((a, b) => (a.order || 0) - (b.order || 0));
   }
 
-  function persistReordered(assessmentId, orderedList) {
-    const others = getData(KEYS.QUESTIONS, []).filter((q) => q.assessmentId !== assessmentId);
+  function persistReordered(parentId, orderedList) {
+    const others = getData(QUESTION_STORAGE_KEY, []).filter((q) => q[PARENT_ID_FIELD] !== parentId);
     const normalized = orderedList.map((q, idx) => ({ ...q, order: idx + 1 }));
-    saveData(KEYS.QUESTIONS, [...others, ...normalized]);
+    saveData(QUESTION_STORAGE_KEY, [...others, ...normalized]);
   }
 
   function populateAssessmentSelect() {
     const select = document.getElementById('question-assessment-select');
     if (!select) return;
 
-    const assessments = getData(KEYS.ASSESSMENTS, []);
-    const params = new URLSearchParams(window.location.search);
-    const paramId = params.get('assessmentId');
+    const parents = getData(PARENT_STORAGE_KEY, []);
+    const paramId = isQuizMode ? urlParams.get('quizId') : urlParams.get('assessmentId');
 
-    if (assessments.length === 0) {
-      select.innerHTML = '<option value="">No assessments created yet</option>';
+    if (parents.length === 0) {
+      select.innerHTML = `<option value="">No ${isQuizMode ? 'quizzes' : 'assessments'} created yet</option>`;
       activeAssessmentId = '';
       return;
     }
 
     if (!activeAssessmentId) {
       activeAssessmentId =
-        paramId && assessments.some((a) => a.id === paramId) ? paramId : assessments[0].id;
+        paramId && parents.some((a) => a.id === paramId) ? paramId : parents[0].id;
     }
 
-    select.innerHTML = assessments
+    select.innerHTML = parents
       .map(
         (a) =>
-          `<option value="${escapeHtml(a.id)}" ${a.id === activeAssessmentId ? 'selected' : ''}>${escapeHtml(a.title)} (${escapeHtml(a.status)})</option>`
+          `<option value="${escapeHtml(a.id)}" ${a.id === activeAssessmentId ? 'selected' : ''}>${escapeHtml(a.title)} (${escapeHtml(a.status || 'Draft')})</option>`
       )
       .join('');
   }
@@ -64,7 +70,7 @@
 
     const asm = getSelectedAssessment();
     if (!asm) {
-      metaEl.innerHTML = '<span class="text-xs text-slate-400">Create an assessment first to manage questions.</span>';
+      metaEl.innerHTML = `<span class="text-xs text-slate-400">Create a ${ITEM_LABEL} first to manage questions.</span>`;
       listEl.innerHTML = '';
       return;
     }
@@ -72,7 +78,21 @@
     const qs = getAssessmentQuestions(asm.id);
     const totalMarks = qs.reduce((s, q) => s + Number(q.marks || asm.marksPerQuestion || 1), 0);
 
-    metaEl.innerHTML = `
+    metaEl.innerHTML = isQuizMode
+      ? `
+      <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold">${qs.length} Quiz Questions</span>
+          <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 font-semibold">${Number(asm.secondsPerQuestion) || 10}s per question</span>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold">1st Place: ${asm.scoringRules?.firstPlacePoints ?? 1000} pts</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="quizzes.html" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">← Back to Quizzes</a>
+          ${qs.length > 0 ? `<a href="live-quiz.html?quizId=${encodeURIComponent(asm.id)}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">Open Live Controller →</a>` : ''}
+        </div>
+      </div>
+    `
+      : `
       <div class="flex flex-wrap items-center gap-3 text-xs">
         <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold">${qs.length} Questions in Bank</span>
         <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 font-medium">Target: ${asm.totalQuestions}</span>
@@ -165,7 +185,7 @@
   function handleSaveQuestion(e) {
     e.preventDefault();
     if (!activeAssessmentId) {
-      showToast('Select or create an assessment first.', 'error');
+      showToast(`Select or create a ${ITEM_LABEL} first.`, 'error');
       return;
     }
 
@@ -184,20 +204,20 @@
       return;
     }
 
-    const allQs = getData(KEYS.QUESTIONS, []);
+    const allQs = getData(QUESTION_STORAGE_KEY, []);
     if (editId) {
       const updated = allQs.map((q) =>
         q.id === editId
           ? { ...q, question, optionA, optionB, optionC, optionD, correctAnswer, marks, explanation }
           : q
       );
-      saveData(KEYS.QUESTIONS, updated);
+      saveData(QUESTION_STORAGE_KEY, updated);
       showToast('Question updated.', 'success');
     } else {
       const currentOrder = getAssessmentQuestions(activeAssessmentId).length + 1;
       const newQ = {
-        id: generateId('Q'),
-        assessmentId: activeAssessmentId,
+        id: generateId(isQuizMode ? 'QQ' : 'Q'),
+        [PARENT_ID_FIELD]: activeAssessmentId,
         order: currentOrder,
         question,
         optionA,
@@ -208,8 +228,8 @@
         marks,
         explanation
       };
-      saveData(KEYS.QUESTIONS, [...allQs, newQ]);
-      logActivity('assessment', `Added question to assessment ${activeAssessmentId}`, 'Admin');
+      saveData(QUESTION_STORAGE_KEY, [...allQs, newQ]);
+      logActivity(isQuizMode ? 'quiz' : 'assessment', `Added question to ${ITEM_LABEL} ${activeAssessmentId}`, 'Admin');
       showToast('Question added to bank.', 'success');
     }
 
@@ -277,7 +297,7 @@
 
   function handleImportFile(file) {
     if (!activeAssessmentId) {
-      showToast('Select an assessment first.', 'error');
+      showToast(`Select a ${ITEM_LABEL} first.`, 'error');
       return;
     }
     if (!global.XLSX) {
@@ -320,8 +340,8 @@
           if (qText && optA && optB && optC && optD) {
             order += 1;
             imported.push({
-              id: generateId('Q'),
-              assessmentId: activeAssessmentId,
+              id: generateId(isQuizMode ? 'QQ' : 'Q'),
+              [PARENT_ID_FIELD]: activeAssessmentId,
               order,
               question: qText,
               optionA: optA,
@@ -340,9 +360,9 @@
           return;
         }
 
-        const allQs = getData(KEYS.QUESTIONS, []);
-        saveData(KEYS.QUESTIONS, [...allQs, ...imported]);
-        logActivity('assessment', `Imported ${imported.length} questions from ${file.name}`, 'Admin');
+        const allQs = getData(QUESTION_STORAGE_KEY, []);
+        saveData(QUESTION_STORAGE_KEY, [...allQs, ...imported]);
+        logActivity(isQuizMode ? 'quiz' : 'assessment', `Imported ${imported.length} questions from ${file.name}`, 'Admin');
         showToast(`Imported ${imported.length} questions successfully!`, 'success');
         renderQuestionsList();
       } catch (err) {
@@ -358,11 +378,16 @@
 
     renderPortalShell({
       role: 'admin',
-      activePage: 'questions',
-      pageTitle: 'Question Bank Builder',
-      pageSubtitle: 'Add, reorder, preview, bulk create, or import MCQs from Excel/CSV',
+      activePage: isQuizMode ? 'quizzes' : 'questions',
+      pageTitle: isQuizMode ? 'Quiz Question Bank' : 'Question Bank Builder',
+      pageSubtitle: isQuizMode
+        ? 'Add, reorder, preview, bulk create, or import MCQs for your Live Quiz'
+        : 'Add, reorder, preview, bulk create, or import MCQs from Excel/CSV',
       basePrefix: '../'
     });
+
+    const selectLabel = document.querySelector('label[for="question-assessment-select"]');
+    if (selectLabel && isQuizMode) selectLabel.textContent = 'Live Quiz:';
 
     populateAssessmentSelect();
     renderQuestionsList();
@@ -396,9 +421,9 @@
         persistReordered(activeAssessmentId, qs);
         renderQuestionsList();
       } else if (action === 'duplicate') {
-        const clone = { ...qs[idx], id: generateId('Q'), order: qs.length + 1 };
-        const allQs = getData(KEYS.QUESTIONS, []);
-        saveData(KEYS.QUESTIONS, [...allQs, clone]);
+        const clone = { ...qs[idx], id: generateId(isQuizMode ? 'QQ' : 'Q'), order: qs.length + 1 };
+        const allQs = getData(QUESTION_STORAGE_KEY, []);
+        saveData(QUESTION_STORAGE_KEY, [...allQs, clone]);
         showToast('Question duplicated.', 'success');
         renderQuestionsList();
       } else if (action === 'edit') {
@@ -500,8 +525,8 @@
         if (qText && optA && optB && optC && optD) {
           order++;
           newQuestions.push({
-            id: generateId('Q'),
-            assessmentId: activeAssessmentId,
+            id: generateId(isQuizMode ? 'QQ' : 'Q'),
+            [PARENT_ID_FIELD]: activeAssessmentId,
             order,
             question: qText,
             optionA: optA,
@@ -520,8 +545,8 @@
         return;
       }
 
-      const allQs = getData(KEYS.QUESTIONS, []);
-      saveData(KEYS.QUESTIONS, [...allQs, ...newQuestions]);
+      const allQs = getData(QUESTION_STORAGE_KEY, []);
+      saveData(QUESTION_STORAGE_KEY, [...allQs, ...newQuestions]);
       showToast(`Added ${newQuestions.length} questions!`, 'success');
       bulkModal.classList.add('hidden');
       bulkModal.classList.remove('flex');
