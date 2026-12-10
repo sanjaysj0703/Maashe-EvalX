@@ -22,6 +22,10 @@
       RESULTS: 'mcq_results',
       EXAM_SESSIONS: 'mcq_exam_sessions',
       RETAKE_REQUESTS: 'mcq_retake_requests',
+      QUIZZES: 'mcq_quizzes',
+      QUIZ_QUESTIONS: 'mcq_quiz_questions',
+      QUIZ_ENROLLMENTS: 'mcq_quiz_enrollments',
+      QUIZ_ANSWERS: 'mcq_quiz_answers',
       SETTINGS: 'mcq_settings'
     },
 

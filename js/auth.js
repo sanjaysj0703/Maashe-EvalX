@@ -1164,6 +1164,7 @@
       { key: 'assessments', label: 'Assessments', icon: 'clipboard-list', href: 'assessments.html' },
       { key: 'create-assessment', label: 'Create Assessment', icon: 'plus-circle', href: 'create-assessment.html' },
       { key: 'questions', label: 'Question Bank', icon: 'help-circle', href: 'questions.html' },
+      { key: 'quizzes', label: 'Live Quizzes', icon: 'zap', href: 'quizzes.html' },
       { key: 'results', label: 'Results & Reports', icon: 'bar-chart-3', href: 'results.html' },
       { key: 'retake-requests', label: 'Retake Requests', icon: 'rotate-ccw', href: 'retake-requests.html', badge: pendingRetakes },
       {
@@ -1178,6 +1179,7 @@
 
     const studentNav = [
       { key: 'dashboard', label: 'My Dashboard', icon: 'layout-dashboard', href: 'dashboard.html' },
+      { key: 'quiz', label: 'Live Quizzes', icon: 'zap', href: 'quiz.html' },
       { key: 'profile', label: 'My Profile', icon: 'user-circle', href: 'profile.html' },
       { key: 'enroll', label: 'Enroll via Code', icon: 'key-round', href: '#enroll', action: 'openEnroll' }
     ];
