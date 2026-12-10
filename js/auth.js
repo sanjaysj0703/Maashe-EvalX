@@ -994,7 +994,7 @@
         if (!profile) {
           const meta = authData.user.user_metadata || {};
           if (meta.department && String(meta.department).trim()) {
-            const { data: insertedRows } = await sb
+            const { data: insertedRows, error: profInsErr } = await sb
               .from('profiles')
               .insert({
                 id: authData.user.id,
@@ -1007,6 +1007,9 @@
               })
               .select('*')
               .limit(1);
+            if (profInsErr) {
+              return { ok: false, error: profInsErr.message || 'Unable to create participant profile in database.' };
+            }
             profile = insertedRows && insertedRows[0] ? insertedRows[0] : null;
           }
           if (!profile) {
